@@ -3280,6 +3280,12 @@ regression/linear.py:
     ElasticNetLearner: false
     ElasticNetCVLearner: false
     PolynomialLearner: false
+    class `OLSRegressionLearner`:
+        def `_compute_pvalues`:
+            def `no_full_rank`:
+                'Design matrix must have full column rank ': true
+                and positive residual degrees of freedom: true
+            csc: false
     class `RidgeRegressionLearner`:
         def `__init__`:
             auto: false
@@ -10350,6 +10356,9 @@ widgets/model/owlinearregression.py:
         linear regression, ridge, lasso, elastic net: linear regression, ridge, lasso, elastic net, regresija, regularizacija
         class `Outputs`:
             Coefficients: Koeficienti
+        class `Warning`:
+            P-values are not computed.\n: P-vrednosti niso izračunane.\n
+            Number of variables exceeds number of instances.: Število spremenljivk presega število primerov.
         No regularization: Brez regularizacije
         Ridge regression (L2): Ridge (L2)
         Lasso regression (L1): Lasso (L1)
@@ -10371,9 +10380,10 @@ widgets/model/owlinearregression.py:
         def `_set_l2_ratio_label`:
             '{:.{}f} : {:.{}f}': false
         def `update_model`:
-            coef: false
-            name: false
             intercept: false
+            coef: false
+            p-value: false
+            name: false
             coefficients: koeficienti
         def `get_learner_parameters`:
             No Regularization: Brez regularizacije
