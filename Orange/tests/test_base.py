@@ -3,8 +3,11 @@
 import pickle
 import unittest
 
+import numpy as np
+
 from Orange.base import SklLearner, Learner, Model
 from Orange.data import Domain, Table
+from Orange.modelling import ConstantLearner
 from Orange.preprocess import Discretize, Randomize, Continuize
 from Orange.regression import LinearRegressionLearner
 
@@ -89,9 +92,29 @@ class TestLearner(unittest.TestCase):
         self.assertEqual(max(args), 1)
         self.assertListEqual(args, sorted(args))
 
+    def test_preprocessors_record_original_row_indices(self):
+        """Preprocessors should record the original row indices of the data
+        they process"""
+        indices = [5, 1, 2, 6, 5, 1, 2]
+
+        data = Table("iris")
+        learner = ConstantLearner(preprocessors=[lambda data: data[indices]])
+        model = learner(data)
+        np.testing.assert_equal(model.used_instances_ids, indices)
+
+        learner = ConstantLearner()
+        model = learner(data)
+        np.testing.assert_equal(model.used_instances_ids, np.arange(len(data)))
+
+        data = Table("iris")
+        data2 = Table.from_list(data.domain, [[1, 2, 3, 4, 0]])
+        datapp = Table.concatenate([data[5:10], data2, data[10:15]])
+        learner = ConstantLearner(preprocessors=[lambda _: datapp])
+        model = learner(data)
+        np.testing.assert_equal(model.used_instances_ids,
+                                [5, 6, 7, 8, 9, -1, 10, 11, 12, 13, 14])
 
 class TestSklLearner(unittest.TestCase):
-
     def test_linreg(self):
         self.assertTrue(
             LinearRegressionLearner().supports_weights,

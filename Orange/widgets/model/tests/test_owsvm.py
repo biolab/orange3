@@ -1,9 +1,15 @@
 # Test methods with long descriptive names can omit docstrings
 # pylint: disable=missing-docstring
+from unittest.mock import PropertyMock, patch
+
+import unittest
+
+import numpy as np
 from scipy.sparse import csr_array
 
 from AnyQt.QtCore import Qt
 from Orange.widgets.model.owsvm import OWSVM
+from Orange.preprocess.preprocess import Preprocess
 from Orange.widgets.tests.base import (
     WidgetTest,
     DefaultParameterMapping,
@@ -114,6 +120,37 @@ class TestOWSVMClassification(WidgetTest, WidgetLearnerTestMixin):
         self.wait_until_stop_blocking()
         self.assertFalse(self.widget.Error.fitting_failed.is_shown())
 
+    def test_support_vectors(self):
+        data = Table("iris")
+        with data.unlocked():
+            data.Y[::2] = np.nan
+
+        self.send_signal(self.widget.Inputs.data, data)
+        support = self.get_output(self.widget.Outputs.support_vectors)
+        # If support vectors are indexed incorrectly, it is unlikely that
+        # all of them will have a non-nan class value
+        self.assertFalse(np.any(np.isnan(support.Y)))
+
+    def test_invalidate_support_vectors(self):
+        w = self.widget
+        suppout = w.Outputs.support_vectors
+
+        data = Table("iris")
+        with data.unlocked():
+            data.Y[::2] = np.nan
+
+        self.send_signal(w.Inputs.data, data)
+        self.assertIsNotNone(self.get_output(suppout))
+
+        self.send_signal(w.Inputs.data, None)
+        self.assertIsNone(self.get_output(suppout))
+
+        with patch("Orange.classification.svm.SVMModel.support_",
+                   new_callable=PropertyMock,
+                   side_effect=AttributeError):
+            self.send_signal(w.Inputs.data, data)
+        self.assertIsNone(self.get_output(suppout))
+
     def test_migrate_degree(self):
         settings = {}
         OWSVM.migrate_settings(settings, 1)
@@ -121,3 +158,33 @@ class TestOWSVMClassification(WidgetTest, WidgetLearnerTestMixin):
         settings = {"degree": 4.0}
         OWSVM.migrate_settings(settings, 1)
         self.assertIsInstance(settings["degree"], int)
+
+    def test_support_vectors_after_filtering(self):
+        class Filter(Preprocess):
+            def __init__(self, step):
+                super().__init__()
+                self.step = step
+
+            def __call__(self, data):
+                return data[::self.step]
+
+        # Passing every second example to the learner should yield the same
+        # support vectors as passing all and filtering them out with a preprocessor
+        data = Table("iris")
+        self.send_signals(
+            [(self.widget.Inputs.data, data[::2]),
+             (self.widget.Inputs.preprocessor, Filter(1))]
+        )
+        support = self.get_output(self.widget.Outputs.support_vectors)
+
+        self.send_signals(
+            [(self.widget.Inputs.data, data),
+             (self.widget.Inputs.preprocessor, Filter(2))]
+        )
+        support2 = self.get_output(self.widget.Outputs.support_vectors)
+
+        np.testing.assert_array_equal(support.X, support2.X)
+
+
+if __name__ == "__main__":
+    unittest.main()
