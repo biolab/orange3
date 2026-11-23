@@ -189,6 +189,10 @@ class OWLinearProjection(OWAnchorProjectionWidget,
                        Placement.LDA: "Linear Discriminant Analysis",
                        Placement.PCA: "Principal Component Analysis"}
 
+    settings_pickle_types = [
+        f"{__name__}:Placement",
+        f"{__name__}:OWLinearProjection.Placement",
+    ]
     settings_version = 6
 
     placement = Setting(Placement.Circular)

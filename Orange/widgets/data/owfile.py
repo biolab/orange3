@@ -102,6 +102,13 @@ class OWFile(OWUrlDropBase, LocalRecentPathsWComboMixin):
     SIZE_LIMIT = 1e7
     LOCAL_FILE, URL = range(2)
 
+    settings_pickle_types = LocalRecentPathsWComboMixin.settings_pickle_types + [
+        "Orange.data.variable:ContinuousVariable",
+        "Orange.data.variable:DiscreteVariable",
+        "Orange.data.variable:StringVariable",
+        "Orange.data.variable:TimeVariable",
+    ]
+
     settingsHandler = PerfectDomainContextHandler(
         match_values=PerfectDomainContextHandler.MATCH_VALUES_ALL
     )

@@ -548,6 +548,22 @@ class OWColor(widget.OWWidget):
     class Outputs:
         data = Output("Data", Orange.data.Table)
 
+    settings_pickle_types = [
+        f"{__name__}:DiscAttrDesc",
+        f"{__name__}:ContAttrDesc",
+        "Orange.data.variable:make_variable",
+        "Orange.data.variable:ContinuousVariable",
+        "Orange.data.variable:DiscreteVariable",
+        "Orange.data.variable:TimeVariable",
+        "Orange.widgets.utils.colorpalettes:ContinuousPalette",
+        "Orange.widgets.utils.colorpalettes:DiscretePalette",
+        "Orange.widgets.utils.colorpalettes:",
+        "Orange.widgets.utils.color:Palette.Flags",
+        # np.ndarray is in palettes, this is private might move
+        "numpy._core.multiarray:_reconstruct",
+        "numpy:ndarray",
+        "numpy:dtype",
+    ]
     settingsHandler = settings.PerfectDomainContextHandler(
         match_values=settings.PerfectDomainContextHandler.MATCH_VALUES_ALL)
     disc_descs = settings.ContextSetting([])
