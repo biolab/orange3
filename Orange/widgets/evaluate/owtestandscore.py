@@ -906,13 +906,13 @@ class OWTestAndScore(OWWidget):
             model = self.score_table.model
             if self.__pending_selected_row < model.rowCount():
                 self.selected_row = self.__pending_selected_row
-            self.__pending_selected_row = None
+                source_index = model.index(self.selected_row, 0)
+                proxy_index = self.score_table.sorted_model.mapFromSource(
+                    source_index)
+                if proxy_index.isValid():
+                    self.score_table.view.selectRow(proxy_index.row())
 
-            source_index = model.index(self.selected_row, 0)
-            proxy_index = self.score_table.sorted_model.mapFromSource(
-                source_index)
-            if proxy_index.isValid():
-                self.score_table.view.selectRow(proxy_index.row())
+            self.__pending_selected_row = None
 
         self.Outputs.evaluations_results.send(combined)
         self.Outputs.predictions.send(predictions)
@@ -957,7 +957,7 @@ class OWTestAndScore(OWWidget):
     @classmethod
     def migrate_settings(cls, settings_, version):
         if version < 2:
-            if settings_["resampling"] > 0:
+            if settings_.get("resampling", 0) > 0:
                 settings_["resampling"] += 1
         if version < 3:
             # Older version used an incompatible context handler
