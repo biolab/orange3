@@ -204,9 +204,9 @@ util.py:
         def `funcv`:
             unsafe: false
 version.py:
-    3.41.0: false
-    3.41.0.dev0+58e68e8: false
-    58e68e8bc9a6b560967ca49f37f89a3dd0d213b8: false
+    3.42.0: false
+    3.42.0.dev0+ff48873: false
+    ff48873409e695a60ff3f6fe17627671b95cbc42: false
     .dev: false
 canvas/__main__.py:
     ORANGE_STATISTICS_API_URL: false
@@ -1787,15 +1787,6 @@ data/variable.py:
         %H%M: false
         %H%M%S: false
         2021: false
-        11-25: false
-        %m-%d: false
-        25.11.: false
-        %d.%m.: false
-        %d. %m.: false
-        11/25: false
-        %m/%d: false
-        1125: false
-        %m%d: false
         class `InvalidDateTimeFormatError`:
             def `__init__`:
                 Invalid datetime format '{date_string}'. Only ISO 8601 supported.: Napačna oblika datuma oz. ure '{date_string}'. Podprt je samo standard ISO 8601.
@@ -2054,8 +2045,6 @@ data/sql/backend/postgres.py:
             ({})::double precision: false
             false: false
             true: false
-            '((CASE WHEN {field_name_q} ': false
-            THEN 'true' ELSE 'false' END)): false
             ({})::text: false
         def `_guess_variable`:
             false: false
@@ -2216,10 +2205,6 @@ evaluation/scoring.py:
             abstract: false
             name: false
             long_name: false
-    class `Score`:
-        def `from_predicted`:
-            def `as_scalar`:
-                len(e) > 1: false
     class `CA`:
         CA: Točnost
         Classification accuracy: Klasifikacijska točnost
@@ -8587,8 +8572,6 @@ widgets/data/utils/preprocess.py:
         def `__startInternalDrag`:
             application/x-internal-move: false
 widgets/data/utils/tablesummary.py:
-    def `_sql_table_len`:
-        Future[int]: false
     def `format_summary`:
         def `format_part`:
             ' ({perc:.1f} % missing data)': \n    ({perc:.1f} % manjkajočih podatkov)
@@ -9951,8 +9934,6 @@ widgets/evaluate/utils.py:
         \n - {problem}: true
     def `results_for_preview`:
         heart_disease: false
-        l2: false
-        l1: false
         LR l2: false
         LR l1: false
         SVM: false
@@ -12498,29 +12479,29 @@ widgets/unsupervised/owtsne.py:
     __main__: false
     iris: false
 widgets/unsupervised/utils.py:
-      Euclidean (normalized): Evklidska (normalizirana)
-      Square root of summed difference between normalized values: Kvadratni koren vsote razlik med normaliziranimi vrednostmi
-      Euclidean: Evklidska
-      Square root of summed difference between values: Kvadratni koren vsote razlik med vrednostmi
-      Manhattan (normalized): Manhattanska (normalizirana)
-      Sum of absolute differences between normalized values: Vsota absolutnih razlik med normaliziranimi vrednostmi
-      Manhattan: Manhattanska
-      Sum of absolute differences between values: Vsota absolutnih razlik med vrednostmi
-      Mahalanobis: Mahalanobisova
-      Mahalanobis distance: Mahalanobisova razdalja
-      Hamming: Hammingova
-      Hamming distance: Hammingova razdalja
-      Cosine: kosinusna
-      Cosine distance: kosinusna razdalja
-      Pearson: Pearsonova
-      Pearson correlation; distance = 1 - ρ/2: Pearsonova korelacija; razdalja = 1 - ρ/2
-      Pearson (absolute): Pearsonova (absolutna)
-      Absolute value of Pearson correlation; distance = 1 - |ρ|: Absolutna vrednost Pearsonove korelacije; razdalja = 1 - |ρ|
-      Spearman: Spearmanova
-      Spearman correlation; distance = 1 - ρ/2: Spearmanova korelacija; razdalja = 1 - ρ/2
-      Spearman (absolute): Spearmanova (absolutna)
-      Jaccard: Jaccardova
-      Jaccard distance: Jaccardova razdalja
+    Euclidean (normalized): Evklidska (normalizirana)
+    Square root of summed difference between normalized values: Kvadratni koren vsote razlik med normaliziranimi vrednostmi
+    Euclidean: Evklidska
+    Square root of summed difference between values: Kvadratni koren vsote razlik med vrednostmi
+    Manhattan (normalized): Manhattanska (normalizirana)
+    Sum of absolute differences between normalized values: Vsota absolutnih razlik med normaliziranimi vrednostmi
+    Manhattan: Manhattanska
+    Sum of absolute differences between values: Vsota absolutnih razlik med vrednostmi
+    Mahalanobis: Mahalanobisova
+    Mahalanobis distance: Mahalanobisova razdalja
+    Hamming: Hammingova
+    Hamming distance: Hammingova razdalja
+    Cosine: kosinusna
+    Cosine distance: kosinusna razdalja
+    Pearson: Pearsonova
+    Pearson correlation; distance = 1 - ρ/2: Pearsonova korelacija; razdalja = 1 - ρ/2
+    Pearson (absolute): Pearsonova (absolutna)
+    Absolute value of Pearson correlation; distance = 1 - |ρ|: Absolutna vrednost Pearsonove korelacije; razdalja = 1 - |ρ|
+    Spearman: Spearmanova
+    Spearman correlation; distance = 1 - ρ/2: Spearmanova korelacija; razdalja = 1 - ρ/2
+    Spearman (absolute): Spearmanova (absolutna)
+    Jaccard: Jaccardova
+    Jaccard distance: Jaccardova razdalja
 widgets/utils/PDFExporter.py:
     PDFExporter: false
 widgets/utils/SVGExporter.py:
@@ -13072,8 +13053,8 @@ widgets/utils/itemmodels.py:
         def `discrete_variable_tooltip`:
             '<b>%s</b><br/>Categorical with %i values: ': '<b>%s</b><br/>Kategorična, %i vrednost(i): '
             ', ': false
-            ' (%i more)': ' (in še %i)'
             %r: false
+            ' (%i more)': ' (in še %i)'
         def `time_variable_toltip`:
             <b>%s</b><br/>Time: <b>%s</b><br/>Časovna
         def `continuous_variable_toltip`:
@@ -15405,7 +15386,6 @@ widgets/visualize/owsilhouetteplot.py:
             {} instance{s} omitted (undefined distances): {} primer(ov) je izpuščenih (nedefinirana razdalja)
             Ignoring categorical features: Ignoriram kategorične spremenljivke
         def `__init__`:
-            Info: Podatki
             Distance: Razdalja
             distance_idx: false
             Grouping: Skupine
@@ -15419,6 +15399,7 @@ widgets/visualize/owsilhouetteplot.py:
             Annotations:: Oznake:
             annotation_var: false
             (increase the width to show): (povečajte širino, da bodo vidne)
+            Info: Podatki
             auto_commit: false
         def `_set_distances`:
             Distance matrix is not symmetric.: Matrika razdalj ni simetrična.
@@ -15426,8 +15407,8 @@ widgets/visualize/owsilhouetteplot.py:
         def `_ensure_matrix`:
             invalid state: false
         def `_update_avg_silhouette`:
-            'Average Silhouette: {avg_score:.4f}': 'Povprečna silhueta: {avg_score:.4f}'
-            'Average Silhouette: N/A': 'Povprečna silhueta:'
+            'Average Silhouette: {avg_score:.4f}': Povprečna silhueta: {avg_score:.4f}
+            'Average Silhouette: N/A': Povprečna silhueta:
         def `_update`:
             precomputed: false
             s: false
