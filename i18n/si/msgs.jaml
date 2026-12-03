@@ -727,6 +727,10 @@ classification/svm.py:
     SVMLearner: false
     LinearSVMLearner: false
     NuSVMLearner: false
+    class `SVMModel`:
+        def `support_`:
+            'Some support vector indices are unknown ': false
+            because the model was trained on different data.: false
     class `SVMLearner`:
         def `__init__`:
             rbf: false
@@ -3369,6 +3373,10 @@ regression/svm.py:
     SVRLearner: false
     LinearSVRLearner: false
     NuSVRLearner: false
+    class `SVMModel`:
+        def `support_`:
+            'Some support vector indices are unknown ': false
+            because the model was trained on different data.: false
     class `SVRLearner`:
         def `__init__`:
             rbf: false

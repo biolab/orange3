@@ -50,7 +50,10 @@ def all_learners():
         for name, class_ in inspect.getmembers(module, inspect.isclass):
             if (issubclass(class_, Learner) and
                     not name.startswith('_') and
-                    'base' not in class_.__module__):
+                    'base' not in class_.__module__ and
+                    not (issubclass(class_, SklLearner)
+                         and class_.__wraps__ is None)
+            ):
                 yield class_
 
 

@@ -27,6 +27,61 @@ class TestSVMLearner(unittest.TestCase):
         res = cv(self.data, [learn])
         self.assertGreater(CA(res)[0], 0.9)
 
+    def test_support_vectors_mapping_svm(self):
+        # Passing every second example to the learner should yield the same
+        # support vectors as passing all and filtering them out with a preprocessor
+        learner = SVMLearner()
+        data2 = self.data[::2]
+        mock_support = np.array([5, 3, 6, 7, 8])
+
+        learner.preprocessors = []
+        model = learner(data2)
+        model.skl_model.support_ = mock_support
+        supp_ind = model.support_
+        supp_vec = model.support_vectors_
+
+        learner.preprocessors = [lambda _: data2]
+        model = learner(self.data)
+        model.skl_model.support_ = mock_support
+        supp_ind2 = model.support_
+        supp_vec2 = model.support_vectors_
+
+        np.testing.assert_equal(supp_ind2, 2 * supp_ind)
+        np.testing.assert_equal(supp_vec2, supp_vec)
+
+        model.used_instances_ids[2] = -1
+        with self.assertRaises(AttributeError):
+            _ = model.support_
+
+    def test_support_vectors_mapping_svr(self):
+        learner = SVRLearner()
+        nrows, ncols = 40, 5
+        X = np.random.rand(nrows, ncols)
+        y = X.dot(np.random.rand(ncols))
+        data = Table.from_numpy(None, X, y)
+
+        data2 = data[::2]
+        mock_support = np.array([5, 3, 6, 7, 8])
+
+        learner.preprocessors = []
+        model = learner(data2)
+        model.skl_model.support_ = mock_support
+        supp_ind = model.support_
+        supp_vec = model.support_vectors_
+
+        learner.preprocessors = [lambda _: data2]
+        model = learner(data)
+        model.skl_model.support_ = mock_support
+        supp_ind2 = model.support_
+        supp_vec2 = model.support_vectors_
+
+        np.testing.assert_equal(supp_ind2, 2 * supp_ind)
+        np.testing.assert_equal(supp_vec2, supp_vec)
+
+        model.used_instances_ids[2] = -1
+        with self.assertRaises(AttributeError):
+            _ = model.support_
+
     def test_LinearSVM(self):
         # This warning is irrelevant here
         warnings.filterwarnings("ignore", ".*", ConvergenceWarning)
