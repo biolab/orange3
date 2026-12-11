@@ -3,9 +3,11 @@ from itertools import chain
 from AnyQt.QtCore import Qt
 from AnyQt.QtWidgets import QLayout, QSizePolicy
 
+from orangewidget.widget import Msg
+
 from Orange.data import Table, Domain, ContinuousVariable, StringVariable
 from Orange.regression.linear import (
-    LassoRegressionLearner, LinearRegressionLearner,
+    LassoRegressionLearner, LinearRegressionLearner, OLSRegressionLearner,
     RidgeRegressionLearner, ElasticNetLearner
 )
 from Orange.widgets import settings, gui
@@ -29,6 +31,10 @@ class OWLinearRegression(OWBaseLearner):
 
     class Outputs(OWBaseLearner.Outputs):
         coefficients = Output("Coefficients", Table, explicit=True)
+
+    class Warning(OWBaseLearner.Warning):
+        no_p_values = Msg("P-values are not computed.\n"
+                          "Number of variables exceeds number of instances.")
 
     #: Types
     REGULARIZATION_TYPES = ["No regularization", "Ridge regression (L2)",
@@ -123,7 +129,7 @@ class OWLinearRegression(OWBaseLearner):
         args = dict(preprocessors=preprocessors,
                     fit_intercept=self.fit_intercept)
         if self.reg_type == OWLinearRegression.OLS:
-            learner = LinearRegressionLearner(**args)
+            learner = OLSRegressionLearner(**args)
         elif self.reg_type == OWLinearRegression.Ridge:
             learner = RidgeRegressionLearner(alpha=alpha, **args)
         elif self.reg_type == OWLinearRegression.Lasso:
@@ -135,17 +141,31 @@ class OWLinearRegression(OWBaseLearner):
 
     def update_model(self):
         super().update_model()
+        self.Warning.no_p_values.clear()
+
         coef_table = None
         if self.model is not None:
-            domain = Domain(
-                [ContinuousVariable("coef")], metas=[StringVariable("name")])
+            no_reg = self.reg_type == OWLinearRegression.OLS
+
             coefs = list(self.model.coefficients)
             names = [attr.name for attr in self.model.domain.attributes]
             if self.fit_intercept:
                 coefs.insert(0, self.model.intercept)
                 names.insert(0, "intercept")
-            coef_table = Table.from_list(domain, list(zip(coefs, names)))
+
+            attrs = [ContinuousVariable("coef")]
+            if no_reg:
+                attrs.append(ContinuousVariable("p-value"))
+                p_values = list(self.model.p_values)
+                columns = (coefs, p_values, names)
+            else:
+                columns = (coefs, names)
+
+            domain = Domain(attrs, metas=[StringVariable("name")])
+            coef_table = Table.from_list(domain, list(zip(*columns)))
             coef_table.name = "coefficients"
+            if len(coefs) + self.fit_intercept > len(self.data):
+                self.Warning.no_p_values()
         self.Outputs.coefficients.send(coef_table)
 
     def get_learner_parameters(self):
