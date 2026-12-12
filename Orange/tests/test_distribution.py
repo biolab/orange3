@@ -224,6 +224,16 @@ class TestDiscreteDistribution(unittest.TestCase):
         # Check that samping a single value works too
         self.assertIn(self.num.sample(), [0, 1, 2])
 
+    def test_sample_follows_frequencies(self):
+        disc = distribution.Discrete([1, 0, 9], self.data.domain[1])
+        np.random.seed(42)
+        ans = disc.sample(1000)
+        counts = np.bincount([int(v) for v in ans], minlength=3)
+        self.assertEqual(counts[1], 0)
+        self.assertGreater(counts[2], 800)
+        # sampling must not modify the distribution
+        assert_dist_equal(disc, [1, 0, 9])
+
     def test_min_max(self):
         # Min and max don't make sense in the context of nominal variables
         self.assertEqual(self.rgb.min(), None)

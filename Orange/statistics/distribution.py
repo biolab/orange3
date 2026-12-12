@@ -230,7 +230,10 @@ class Discrete(Distribution):
         return data.Value(self.variable, val) if self.variable is not None else val
 
     def sample(self, size=None, replace=True):
-        value_indices = np.random.choice(range(len(self)), size, replace, self.normalize())
+        normalized = Discrete(self, self.variable, self.unknowns)
+        normalized.normalize()
+        value_indices = np.random.choice(
+            range(len(self)), size, replace, np.asarray(normalized))
         if isinstance(value_indices, Iterable):
             to_value = np.vectorize(lambda idx: data.Value(self.variable, idx))
             return to_value(value_indices)
