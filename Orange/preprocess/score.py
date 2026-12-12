@@ -253,7 +253,9 @@ def _symmetrical_uncertainty(data, attr1, attr2):
     """Symmetrical uncertainty, Press et al., 1988."""
     cont = np.asarray(contingency.Discrete(data, attr1, attr2), dtype=float)
     ig = InfoGain().from_contingency(cont, 1)
-    return 2 * ig / (_entropy(cont) + _entropy(cont.T))
+    h1 = _entropy(np.sum(cont, axis=0))
+    h2 = _entropy(np.sum(cont, axis=1))
+    return 2 * ig / (h1 + h2)
 
 
 class FCBF(ClassificationScorer):

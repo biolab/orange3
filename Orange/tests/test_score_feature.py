@@ -10,7 +10,8 @@ from Orange.data import Table, Domain, DiscreteVariable, ContinuousVariable
 from Orange import preprocess
 from Orange.modelling import RandomForestLearner
 from Orange.preprocess.score import InfoGain, GainRatio, Gini, Chi2, ANOVA,\
-    UnivariateLinearRegression, ReliefF, FCBF, RReliefF
+    UnivariateLinearRegression, ReliefF, FCBF, RReliefF, \
+    _symmetrical_uncertainty
 from Orange.projection import PCA
 from Orange.tests import test_filename
 
@@ -141,6 +142,16 @@ class FeatureScoringTest(unittest.TestCase):
             RReliefF(random_state=1)(self.housing, None),
             RReliefF(random_state=1)(self.housing, None)
         )
+
+    def test_symmetrical_uncertainty(self):
+        # SU = 2 * IG / (H(X) + H(Y)) (Press et al.; Yu and Liu, 2003)
+        su = [_symmetrical_uncertainty(self.zoo, attr, self.zoo.domain.class_var)
+              for attr in self.zoo.domain.attributes[:4]]
+        np.testing.assert_almost_equal(
+            su, [0.46860, 0.46193, 0.49266, 0.57911], decimal=5)
+        attr = self.zoo.domain.attributes[0]
+        self.assertAlmostEqual(
+            _symmetrical_uncertainty(self.zoo, attr, attr), 1)
 
     def test_fcbf(self):
         scorer = FCBF()
