@@ -67,6 +67,29 @@ class TestOWAggregateColumn(WidgetTest):
         self.assertEqual(output.domain.attributes[:-1], domain.attributes)
         np.testing.assert_equal(output.X[:, -1], [3, 4])
 
+    def test_compute_data_sparse(self):
+        attrs = [ContinuousVariable(f"w{i}", sparse=True) for i in range(5)]
+        dense = Table.from_list(
+            Domain(attrs),
+            [[1, 0, 2, 0, 0],
+             [0, 3, 0, 4, 0],
+             [0, 0, 0, 0, 0]],
+        )
+        sparse = dense.to_sparse(sparse_attributes=True)
+        self.send_signal(self.widget.Inputs.data, sparse)
+        self.widget.selection_method = self.widget.SelectAll
+
+        for op, expected in (
+            ("Sum", [3.0, 7.0, 0.0]),
+            ("Max", [2.0, 4.0, 0.0]),
+            ("Mean", [0.6, 1.4, 0.0]),
+            ("Count non-zero", [2.0, 2.0, 0.0]),
+        ):
+            self.widget.operation = op
+            output = self.widget._compute_data()
+            self.assertTrue(output.is_sparse())
+            np.testing.assert_almost_equal(output.get_column("agg"), expected)
+
     def test_var_name(self):
         domain = self.data1.domain
         self.send_signal(self.widget.Inputs.data, self.data1)
