@@ -1552,6 +1552,10 @@ data/table.py:
             column {index.name}: false
         def `get_column`:
             variable {index.name} is not in domain: false
+        def `_resolve_column_part`:
+            _X_density: false
+            _Y_density: false
+            _metas_density: false
         def `set_column`:
             'cannot set data for variable {index.name} ': false
             with different encoding: false
@@ -1591,6 +1595,11 @@ data/table.py:
         AllFloat: false
     def `_optimize_indices`:
         boolean indices did not match dimension: false
+    def `_set_sparse_column`:
+        csc: false
+        csr: false
+        coo: false
+        'Unsupported sparse format: {matrix.format}': false
 data/util.py:
     (^{})( \((\d{{1,}})\))?$: false
     def `one_hot`:

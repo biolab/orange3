@@ -1713,6 +1713,15 @@ class Table(Sequence, Storage):
             col = col.copy()
         return col
 
+    def _resolve_column_part(self, index: Integral):
+        if index >= 0:
+            if index < self._X.shape[1]:
+                return self._X, index, self._Unlocked_X_val, "_X_density"
+            if self._Y.ndim == 1 and index == self._X.shape[1]:
+                return self._Y, None, self._Unlocked_Y_val, "_Y_density"
+            return self._Y, index - self._X.shape[1], self._Unlocked_Y_val, "_Y_density"
+        return self._metas, -1 - index, self._Unlocked_metas_val, "_metas_density"
+
     def set_column(self, index: Union[int, str, Variable], data):
         """
         Set the values in the given column do `data`.
@@ -1736,7 +1745,16 @@ class Table(Sequence, Storage):
         # Zero-sized arrays cannot be made writeable, yet the below
         # assignment would fail despite doing nothing.
         if len(self) > 0:
-            self._get_column_view(index)[:] = data
+            part, col_idx, lock_flag, density_attr = self._resolve_column_part(index)
+            if sp.issparse(part):
+                self._check_unlocked(lock_flag)
+                _set_sparse_column(part, col_idx, data)
+                if hasattr(self, density_attr):
+                    delattr(self, density_attr)
+            elif col_idx is None:
+                part[:] = data
+            else:
+                part[:, col_idx] = data
         else:
             assert len(self) == len(data)
 
@@ -2595,6 +2613,42 @@ def _select_from_selection(source_indices, selection_indices, maxlen):
         return slice(r.start, stop, r.step)
     else:
         return source_indices[selection_indices]
+
+
+def _set_sparse_column(matrix, col_idx, data):
+    values = np.broadcast_to(np.asarray(data, dtype=matrix.dtype), (matrix.shape[0],))
+    csc = matrix.tocsc()
+    nz = np.flatnonzero(values)
+    start, end = int(csc.indptr[col_idx]), int(csc.indptr[col_idx + 1])
+    new_data = np.concatenate((csc.data[:start], values[nz], csc.data[end:]))
+    new_indices = np.concatenate((
+        csc.indices[:start],
+        nz.astype(csc.indices.dtype),
+        csc.indices[end:],
+    ))
+    new_indptr = csc.indptr.copy()
+    new_indptr[col_idx + 1:] += len(nz) - (end - start)
+    updated = type(csc)((new_data, new_indices, new_indptr), shape=csc.shape)
+
+    if matrix.format == "csc":
+        res = updated
+    elif matrix.format == "csr":
+        res = updated.tocsr()
+    elif matrix.format == "coo":
+        res = updated.tocoo()
+    else:
+        raise ValueError(f"Unsupported sparse format: {matrix.format}")
+
+    if matrix.format == "coo":
+        matrix.data = res.data
+        matrix.coords = res.coords
+        matrix.has_canonical_format = res.has_canonical_format
+    else:
+        matrix.data = res.data
+        matrix.indices = res.indices
+        matrix.indptr = res.indptr
+        matrix.has_sorted_indices = res.has_sorted_indices
+        matrix.has_canonical_format = res.has_canonical_format
 
 
 def assure_domain_conversion_sparsity(target, source):

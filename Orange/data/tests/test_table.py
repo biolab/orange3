@@ -279,6 +279,73 @@ class TestTableInit(unittest.TestCase):
         self.assertTupleEqual((0, 2), new_table.X.shape)
         self.assertTupleEqual((0, 0), new_table.metas.shape)
 
+    def test_add_column_sparse(self):
+        attrs = [ContinuousVariable(f"a{i}", sparse=True) for i in range(4)]
+        X_dense = np.array([
+            [1.0, 0.0, 2.0, 0.0],
+            [0.0, 3.0, 0.0, 4.0],
+            [0.0, 0.0, 0.0, 0.0],
+        ])
+        vals = np.array([3.0, 0.0, np.nan])
+        new_var = ContinuousVariable("agg")
+
+        table = Table.from_numpy(Domain(attrs), sp.csr_array(X_dense))
+        out = table.add_column(new_var, vals)
+        self.assertTrue(sp.issparse(out.X))
+        np.testing.assert_equal(out.get_column(new_var), vals)
+        np.testing.assert_equal(out.X.toarray()[:, :-1], X_dense)
+
+        metas_table = Table.from_numpy(
+            Domain([], metas=attrs),
+            np.empty((3, 0)),
+            metas=sp.csr_array(X_dense),
+        )
+        out_meta = metas_table.add_column(new_var, vals, to_metas=True)
+        self.assertTrue(sp.issparse(out_meta.metas))
+        np.testing.assert_equal(out_meta.get_column(new_var), vals)
+        np.testing.assert_equal(out_meta.metas.toarray()[:, :-1], X_dense)
+
+    def test_set_column_sparse(self):
+        attrs = [ContinuousVariable(f"a{i}", sparse=True) for i in range(3)]
+        domain = Domain(attrs)
+        X_dense = np.array([
+            [1.0, 0.0, 1.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0],
+        ])
+        vals = np.array([5.0, 0.0, np.nan])
+
+        for cls in (sp.csr_array, sp.csc_array, sp.csr_matrix, sp.csc_matrix):
+            table = Table.from_numpy(domain, cls(X_dense))
+            self.assertEqual(table.X_density(), table.SPARSE_BOOL)
+
+            with table.unlocked(table.X):
+                table.set_column(0, vals)
+                table.set_column(1, 2.0)
+                table.set_column(2, 0.0)
+                with self.assertRaises(ValueError):
+                    table.set_column(0, [1.0, 2.0])
+
+            self.assertIsInstance(table.X, cls)
+            np.testing.assert_equal(table.get_column(0), vals)
+            np.testing.assert_equal(table.get_column(1), [2.0, 2.0, 2.0])
+            np.testing.assert_equal(table.get_column(2), [0.0, 0.0, 0.0])
+            self.assertEqual(table.X_density(), table.SPARSE)
+
+        # Updating a COO sparse matrix preserves its COO format
+        coo_table = Table.from_numpy(domain, sp.csr_array(X_dense))
+        with coo_table.unlocked(coo_table.X):
+            coo_table.X = sp.coo_array(X_dense)
+            coo_table.set_column(0, vals)
+        self.assertIsInstance(coo_table.X, sp.coo_array)
+        np.testing.assert_equal(coo_table.get_column(0), vals)
+
+        # Updating an all-zero sparse matrix (nnz == 0) must also work
+        empty_sparse = Table.from_numpy(domain, sp.csr_array((3, 3), dtype=float))
+        with empty_sparse.unlocked(empty_sparse.X):
+            empty_sparse.set_column(1, [0.0, 4.0, 0.0])
+        np.testing.assert_equal(empty_sparse.get_column(1), [0.0, 4.0, 0.0])
+
     def test_copy(self):
         domain = Domain([ContinuousVariable("x")],
                         ContinuousVariable("y"),
@@ -341,6 +408,19 @@ class TestTableLocking(unittest.TestCase):
             tab.metas = np.random.random((5, 2))
         with self.assertRaises(ValueError):
             tab.W = np.random.random(5)
+
+        sparse_tab = Table.from_numpy(
+            self.table.domain,
+            sp.csr_array(self.table.X),
+            sp.csr_array(self.table.Y.reshape(-1, 1)),
+            sp.csr_array(self.table.metas.astype(float)),
+        )
+        with self.assertRaises(ValueError):
+            sparse_tab.set_column(0, np.ones(len(sparse_tab)))
+        with self.assertRaises(ValueError):
+            sparse_tab.set_column(3, np.ones(len(sparse_tab)))
+        with self.assertRaises(ValueError):
+            sparse_tab.set_column(-1, np.ones(len(sparse_tab)))
 
     def test_unlocking(self):
         tab = self.table
