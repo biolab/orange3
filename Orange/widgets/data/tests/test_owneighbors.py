@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import numpy as np
+import scipy.sparse as sp
 
 from orangewidget.tests.utils import simulate
 
@@ -163,6 +164,59 @@ class TestOWNeighbors(WidgetTest):
 
         self.send_signal(widget.Inputs.data, None)
         self.assertFalse(widget.Warning.imputing_data.is_shown())
+
+    def test_sparse_data(self):
+        widget = self.widget
+
+        widget.metric_id = Euclidean
+        data = Table("iris")
+        self.send_signal(widget.Inputs.data, data)
+        res = self.get_output(widget.Outputs.data)
+
+        with data.unlocked():
+            data.X = sp.csr_array(data.X)
+        self.send_signal(widget.Inputs.data, data)
+        res2 = self.get_output(widget.Outputs.data)
+        np.testing.assert_almost_equal(
+            res2.get_column("distance"),
+            res.get_column("distance"))
+
+        widget.metric_id = Mahalanobis
+        self.send_signal(widget.Inputs.data, data)
+        self.assertTrue(widget.Error.sparse_not_supported.is_shown())
+        self.assertIsNone(self.get_output(widget.Outputs.data))
+
+        simulate.combobox_activate_index(widget.controls._distance_index, 0)
+        self.assertFalse(widget.Error.sparse_not_supported.is_shown())
+        self.assertIsNotNone(self.get_output(widget.Outputs.data))
+
+    def test_sparse_data_with_missing(self):
+        widget = self.widget
+
+        with patch("Orange.distance.Euclidean.supports_missing", False, create=True):
+            widget.metric_id = Euclidean
+            data = Table("iris")
+
+            with data.unlocked():
+                data.X[:10] = np.nan
+                data.X = sp.csr_array(data.X)
+            self.send_signal(widget.Inputs.data, data)
+            self.assertTrue(widget.Error.sparse_imputation_not_supported.is_shown())
+
+            self.send_signal(widget.Inputs.data, data[10:])
+            self.assertFalse(widget.Error.sparse_imputation_not_supported.is_shown())
+
+            self.send_signal(widget.Inputs.reference, data[:1])
+            self.assertFalse(widget.Error.diff_domains_or_missing.is_shown())
+            self.assertFalse(widget.Error.sparse_imputation_not_supported.is_shown())
+            self.assertIsNotNone(self.get_output(widget.Outputs.data))
+
+            self.send_signal(widget.Inputs.data, data)
+            self.assertTrue(widget.Error.sparse_imputation_not_supported.is_shown())
+            self.assertIsNone(self.get_output(widget.Outputs.data))
+
+        simulate.combobox_activate_index(widget.controls._distance_index, 0)
+        self.assertFalse(widget.Error.sparse_imputation_not_supported.is_shown())
 
     def test_compute_distances_apply_called(self):
         """Check compute distances and apply are called when receiving signal"""

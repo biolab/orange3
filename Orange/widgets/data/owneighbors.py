@@ -1,6 +1,7 @@
 from typing import Literal
 
 import numpy as np
+import scipy.sparse as sp
 import bottleneck as bn
 
 from AnyQt.QtCore import Qt, QSignalBlocker
@@ -77,6 +78,10 @@ class OWNeighbors(OWWidget):
         missing_distances = \
             Msg("Distance matrix does not contain distances between "
                 "(all) rows of a data table.")
+        sparse_not_supported = \
+            Msg("The chosen metric does not support sparse data.")
+        sparse_imputation_not_supported = \
+            Msg("Missing values in sparse data cannot be imputed.")
         metric_failed = \
             Msg("Distance metric failed to compute distances:\n{}")
 
@@ -402,6 +407,8 @@ class OWNeighbors(OWWidget):
         self.Warning.ignored_references.clear()
         self.Error.no_references.clear()
         self.Error.metric_failed.clear()
+        self.Error.sparse_not_supported.clear()
+        self.Error.sparse_imputation_not_supported.clear()
 
         if not self.data and self.distance_matrix is None \
                 or self.mismatching_input_sizes \
@@ -437,19 +444,36 @@ class OWNeighbors(OWWidget):
     def _compute_from_data_instance(self, reference: Table):
         # Common function for the above two:
         # compute min distances between self.data and the given table
+        def anynans(table):
+            return bn.anynan(table.X if not sp.issparse(table.X)
+                             else table.X.data)
+
+        def allnans(table):
+            return bn.allnan(table.X if not sp.issparse(table.X)
+                             else table.X.data)
+
         metric_def = MetricDefs[self.metric_id]
         metric = metric_def.metric
         data = self.data
-        if not metric.supports_missing \
-                and (bn.anynan(data.X) or bn.anynan(reference.X)):
+        if not metric.supports_sparse and \
+                (data.is_sparse() or reference.is_sparse()):
+            self.Error.sparse_not_supported()
+            return None
+        # Prepare imputation if necessary for either data or reference
+        if not metric.supports_missing and \
+                ((nans_in_data := anynans(data)) or anynans(reference)):
+            # Reject only for sparse data; sparse references are resolved below
+            if nans_in_data and sp.issparse(data.X):
+                self.Error.sparse_imputation_not_supported()
+                return None
             self.Warning.imputing_data()
             data = Impute()(RemoveNaNColumns()(data))
 
         # This also takes care of imputation if necessary
         reference = reference.transform(data.domain)
 
-        if not metric.supports_missing and bn.anynan(reference.X) \
-                or bn.allnan(reference.X):
+        if not metric.supports_missing and anynans(reference) \
+                or allnans(reference):
             self.Error.diff_domains_or_missing()
             return None
 

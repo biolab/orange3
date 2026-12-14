@@ -6843,6 +6843,8 @@ widgets/data/owneighbors.py:
             Distance matrix does not include any reference instance(s).: Matrika razdalj ne vključuje nobenega referenčnega primera.
             'Distance matrix does not contain distances between ': 'Matrika razdalj ne vsebuje razdalj med '
             (all) rows of a data table.: (vsemi) vrsticami tabele podatkov.
+            The chosen metric does not support sparse data.: Izbrana metrika ne podpira redkih podatkov.
+            Missing values in sparse data cannot be imputed.: Neznane vrednosti v redkih podatkih ni mogoče nadomestiti.
             Distance metric failed to compute distances:\n{}: Računanje razdalj ni uspelo:\n{}
         def `_metric_box`:
             Distance Metric: Metrika razdalje
