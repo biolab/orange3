@@ -788,6 +788,103 @@ class TestOWTestAndScore(WidgetTest):
         self.assertIn("Multiple targets are not supported.",
                       self.widget.error.call_args[0][0])
 
+    def _setup_learners(self, w):
+        for i, (cls, name) in enumerate(
+            zip([MajorityLearner, LogisticRegressionLearner, MeanLearner], "DAE")):
+            learner = cls()
+            learner.name = name
+            self.send_signal(w.Inputs.learner, learner, i)
+
+    def test_retrieve_learner_selection(self):
+        w = self.create_widget(OWTestAndScore,
+                               stored_settings={"selected_row": 1})
+        data = Table("iris")[::15]
+        # Path handleNewSignals to prevent it for consuming the pending
+        # selection before the widget has all the learners set up
+        with patch.object(w, "handleNewSignals"):
+            self._setup_learners(w)
+            self.send_signal(self.widget.Inputs.train_data, data)
+        w.handleNewSignals()
+        self.assertIsInstance(
+            self.get_output(w.Outputs.learner),
+            LogisticRegressionLearner)
+
+    def test_adding_and_removing_learners_updates_selection(self):
+        # To visually inspect what is going on, put this where you need it
+        # w.show()
+        # QApplication.exec()
+        w = self.widget
+        model = w.score_table.model
+
+        data = Table("iris")[::15]
+        self._setup_learners(w)
+        self.send_signal(self.widget.Inputs.train_data, data)
+        # Change the order of the rows so we see that selection is preserved
+        # by the model index, not the row number
+        w.score_table.sorted_model.sort(0, Qt.AscendingOrder)
+        source_index = model.index(1, 0)  # The second row in the sorted model
+        w.score_table.view.selectRow(source_index.row())
+        self.assertEqual(w.selected_row, 0)  # The first row in the original
+        self.assertEqual(self.get_output(w.Outputs.learner).name, "D")
+
+        # Insert a row before the selected row, selection should still be preserved
+        learner = ConstantLearner()
+        learner.name = "C"
+        self.send_signal(w.Inputs.learner, learner, 3)
+        self.assertEqual(w.selected_row, 0)
+        self.assertEqual(self.get_output(w.Outputs.learner).name, "D")
+
+        # Select the newly added row
+        source_index = model.index(1, 0)
+        w.score_table.view.selectRow(source_index.row())
+        self.assertEqual(self.get_output(w.Outputs.learner).name, "C")
+        self.assertEqual(w.selected_row, 3)
+
+        # Remove the row before it from the model
+        self.send_signal(w.Inputs.learner, None, 1)
+        self.assertEqual(self.get_output(w.Outputs.learner).name, "C")
+        self.assertEqual(w.selected_row, 2)
+
+        # Remove the row after it from the sorted model
+        self.send_signal(w.Inputs.learner, None, 2)
+        self.assertEqual(self.get_output(w.Outputs.learner).name, "C")
+        self.assertEqual(w.selected_row, 1)
+
+        # Updating this learner must trigger a new output
+        learner = ConstantLearner()
+        learner.name = "CC"
+        self.send_signal(w.Inputs.learner, learner, 3)
+        self.assertEqual(self.get_output(w.Outputs.learner).name, "CC")
+        self.assertEqual(w.selected_row, 1)
+
+        # Removing this learner must trigger remove the output
+        self.send_signal(w.Inputs.learner, None, 3)
+        self.assertIsNone(self.get_output(w.Outputs.learner))
+        self.assertEqual(w.selected_row, None)
+
+        # Select the (sole) remaining row
+        source_index = model.index(0, 0)  # The second row in the sorted model
+        w.score_table.view.selectRow(source_index.row())
+        self.assertEqual(self.get_output(w.Outputs.learner).name, "D")
+        self.assertEqual(w.selected_row, 0)
+
+        # Add a model after it
+        learner = ConstantLearner()
+        learner.name = "C"
+        self.send_signal(w.Inputs.learner, learner, 3)
+        self.assertEqual(self.get_output(w.Outputs.learner).name, "D")
+        self.assertEqual(w.selected_row, 0)
+
+        # Remove the model after it
+        self.send_signal(w.Inputs.learner, None, 3)
+        self.assertEqual(self.get_output(w.Outputs.learner).name, "D")
+        self.assertEqual(w.selected_row, 0)
+
+        # And now remove the sole remaining model
+        self.send_signal(w.Inputs.learner, None, 0)
+        self.assertIsNone(self.get_output(w.Outputs.learner))
+        self.assertEqual(w.selected_row, None)
+
 
 class TestHelpers(unittest.TestCase):
     def test_results_one_vs_rest(self):
