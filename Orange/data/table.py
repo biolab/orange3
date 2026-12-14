@@ -2618,7 +2618,6 @@ def _select_from_selection(source_indices, selection_indices, maxlen):
 def _set_sparse_column(matrix, col_idx, data):
     values = np.broadcast_to(np.asarray(data, dtype=matrix.dtype), (matrix.shape[0],))
     csc = matrix.tocsc()
-    csc.sum_duplicates()
     nz = np.flatnonzero(values)
     start, end = int(csc.indptr[col_idx]), int(csc.indptr[col_idx + 1])
     new_data = np.concatenate((csc.data[:start], values[nz], csc.data[end:]))
