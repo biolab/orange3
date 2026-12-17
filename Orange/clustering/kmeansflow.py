@@ -30,7 +30,7 @@ def preprocess(data: Table) -> Table:
     data is sparse), continuize categorical features (one-hot) and impute
     missing values. Raise ValueError if nothing can be clustered.
     """
-    if data is None or not len(data):
+    if data is None or len(data) == 0:
         raise ValueError("No data")
     if not data.domain.attributes:
         raise ValueError("Data is missing features")
@@ -363,9 +363,12 @@ def _sweep_orders(
         previous = [list(o) for o in orders]
         for i in [*range(1, n_layers), *range(n_layers - 2, 0, -1)]:
             orders[i] = reorder(i)
-        while any([_swap_pass(orders[li], lambda i, li=li: swap_delta(li, i))
-                   for li in range(1, n_layers)]):
-            pass
+        changed = True
+        while changed:
+            changed = False
+            for li in range(1, n_layers):
+                changed |= _swap_pass(
+                    orders[li], lambda i, li=li: swap_delta(li, i))
         if orders == previous:
             break
     return orders
@@ -376,6 +379,7 @@ def _dominant_parents(
 ) -> List[Optional[int]]:
     """Parent with the largest inflow into each node (rows of w_in); ties go
     to the upper parent. None for nodes without inflow."""
+    # Lambda is called immediately, pylint: disable=cell-var-from-loop
     pos = _positions(parent_order)
     parents = []
     for row in w_in:
@@ -418,6 +422,7 @@ def _hierarchy_orders(
     reduced by adjacent swaps penalized for breaking these groups.
     Orders of the first len(fixed) layers are given and not changed.
     """
+    # Lambdas are called immediately, pylint: disable=cell-var-from-loop
     n_layers = len(n_nodes)
     first_free = len(fixed)
     free = range(max(1, first_free), n_layers)
@@ -545,6 +550,7 @@ def order_clusters(
     `previous` are orders from an earlier call; if `ks` extend its ks
     (e.g. k_max increased), orders for those ks are kept.
     """
+    # pylint: disable=redefined-outer-name
     ks = list(ks)
     if not ks:
         return {}

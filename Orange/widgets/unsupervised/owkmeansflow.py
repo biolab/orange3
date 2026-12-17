@@ -1,3 +1,4 @@
+# pylint: disable=too-many-lines,too-many-instance-attributes
 """
 k-Means Flow widget: k-means clusterings for a range of k, shown as columns
 of cluster boxes connected by flows of instances that move between clusters.
@@ -155,6 +156,7 @@ class ClusterBoxItem(QGraphicsRectItem):
         self.update()
 
     def paint(self, painter, option, widget=None):
+        # pylint: disable=unused-argument
         rect = self.rect()
         color = self.brush().color()
         fraction = self.subset_fraction
@@ -182,11 +184,11 @@ class ClusterBoxItem(QGraphicsRectItem):
                     else BOX_HOVER_PEN if self._hovered
                     else BOX_PEN)
 
-    def hoverEnterEvent(self, event):
+    def hoverEnterEvent(self, event):  # pylint: disable=unused-argument
         self._hovered = True
         self._update_pen()
 
-    def hoverLeaveEvent(self, event):
+    def hoverLeaveEvent(self, event):  # pylint: disable=unused-argument
         self._hovered = False
         self._update_pen()
 
@@ -245,11 +247,11 @@ class FlowPathItem(QGraphicsPathItem):
         margin = self.MIN_PICK_WIDTH / 2
         return super().boundingRect().adjusted(-margin, -margin, margin, margin)
 
-    def hoverEnterEvent(self, event):
+    def hoverEnterEvent(self, event):  # pylint: disable=unused-argument
         self._hovered = True
         self._update_pen()
 
-    def hoverLeaveEvent(self, event):
+    def hoverLeaveEvent(self, event):  # pylint: disable=unused-argument
         self._hovered = False
         self._update_pen()
 
@@ -932,6 +934,7 @@ class OWKMeansFlow(OWWidget, ConcurrentWidgetMixin):
         return changed
 
     def _update_colors(self):
+        # pylint: disable=too-many-branches
         if not self.labels:
             return
         var = self.color_feature
