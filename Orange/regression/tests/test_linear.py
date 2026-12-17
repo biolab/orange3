@@ -1,5 +1,4 @@
 import unittest
-from more_itertools.more import side_effect
 from unittest.mock import Mock, patch
 
 import numpy as np
@@ -98,7 +97,7 @@ class TestLinear(unittest.TestCase):
     def test_invalid_rank(self):
         model = Mock()
         model.fit_intercept = True
-        model.predict = lambda _: np.array([1, 2, 3])
+        model.predict = lambda d: np.arange(d.shape[0])
         model.coef_ = np.array([1, 2, 3])
         model.positive = False
 
@@ -117,11 +116,13 @@ class TestLinear(unittest.TestCase):
         with self.assertRaises(ValueError):
             OLSRegressionLearner._compute_pvalues(model, x, y)
 
-        x = sp.csr_array([[1, 2], [3, 4]])
-        with patch("scipy.sparse.linalg.splu", side_effect=ValueError), \
+        x = sp.csr_array([[1, 2], [3, 4], [5, 3], [7, 2]])
+        y = np.arange(10, 14)
+        with patch("Orange.regression.linear.splu", side_effect=ValueError) as splu, \
                 self.assertRaises(ValueError):
             OLSRegressionLearner._compute_pvalues(model, x, y)
-
+        # Test the test
+        splu.assert_called()
 
 if __name__ == "__main__":
     unittest.main()

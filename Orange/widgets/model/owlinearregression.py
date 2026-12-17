@@ -164,7 +164,7 @@ class OWLinearRegression(OWBaseLearner):
             domain = Domain(attrs, metas=[StringVariable("name")])
             coef_table = Table.from_list(domain, list(zip(*columns)))
             coef_table.name = "coefficients"
-            if len(coefs) + self.fit_intercept > len(self.data):
+            if no_reg and len(coefs) + self.fit_intercept > len(self.data):
                 self.Warning.no_p_values()
         self.Outputs.coefficients.send(coef_table)
 

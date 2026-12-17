@@ -79,6 +79,13 @@ class TestOWLinearRegression(WidgetTest, WidgetLearnerTestMixin):
         self.send_signal(self.widget.Inputs.data, None)
         self.assertFalse(self.widget.Warning.no_p_values.is_shown())
 
+        self.send_signal(self.widget.Inputs.data, data)
+        self.assertTrue(self.widget.Warning.no_p_values.is_shown())
+
+        self.widget.reg_type = OWLinearRegression.Lasso
+        self.widget._reg_type_changed()
+        self.assertFalse(self.widget.Warning.no_p_values.is_shown())
+
 
 if __name__ == "__main__":  # pragma: no cover
     import unittest
