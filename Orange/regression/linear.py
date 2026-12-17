@@ -1,4 +1,7 @@
 import numpy as np
+from scipy.stats import t
+from scipy import sparse as sp
+from scipy.sparse.linalg import splu
 
 import sklearn.linear_model as skl_linear_model
 import sklearn.preprocessing as skl_preprocessing
@@ -37,6 +40,76 @@ class LinearRegressionLearner(SklLearner, _FeatureScorerMixin):
     def fit(self, X, Y, W=None):
         model = super().fit(X, Y, W)
         return LinearModel(model.skl_model)
+
+
+class OLSRegressionLearner(LinearRegressionLearner):
+    def fit(self, X, Y, W=None):
+        model = super().fit(X, Y, W)
+        try:
+            model.skl_model.p_values = self._compute_pvalues(model.skl_model, X, Y)
+        except ValueError:
+            model.skl_model.p_values = np.full(
+                X.shape[1] + int(model.skl_model.fit_intercept),
+                np.nan)
+        return LinearModel(model.skl_model)
+
+    @staticmethod
+    def _compute_pvalues(model, X, y):
+        assert y.ndim == 1
+        assert model.coef_.ndim == 1
+        assert not model.positive
+
+        def no_full_rank():
+            raise ValueError("Design matrix must have full column rank "
+                             "and positive residual degrees of freedom"
+                             ) from None
+
+        y = np.asarray(y)
+        is_sparse = sp.issparse(X)
+        n, p = X.shape
+        if model.fit_intercept:
+            p += 1
+        if p > n:
+            no_full_rank()
+
+        if is_sparse:
+            n = X.shape[0]
+            if model.fit_intercept:
+                X = sp.hstack((np.ones((n, 1)), X), format="csc")
+            else:
+                X = X.tocsc()
+            try:
+                lu = splu((X.T @ X).tocsc())
+            except RuntimeError:
+                no_full_rank()
+            df = n - p
+
+            # Compute diagonal of inverse without explicitly inverting X.T @ X
+            diag_inv = np.empty(p)
+            for j in range(p):
+                e = np.zeros(p)
+                e[j] = 1
+                diag_inv[j] = lu.solve(e)[j]
+        else:
+            X = np.asarray(X)
+            if model.fit_intercept:
+                X = np.column_stack((np.ones(len(X)), X))
+
+            rank = np.linalg.matrix_rank(X)
+            df = n - rank
+            if rank != p or df <= 0:
+                no_full_rank()
+            diag_inv = np.diag(np.linalg.inv(X.T @ X))
+
+        residuals = y - model.predict(X[:, 1:] if model.fit_intercept else X)
+        sigma2 = residuals @ residuals / df
+
+        se = np.sqrt(sigma2 * diag_inv)
+
+        coef = np.r_[model.intercept_, model.coef_] if model.fit_intercept \
+            else model.coef_
+        t_values = coef / se
+        return 2 * t.sf(np.abs(t_values), df)
 
 
 class RidgeRegressionLearner(LinearRegressionLearner):
@@ -145,6 +218,12 @@ class LinearModel(SklModel):
     @property
     def coefficients(self):
         return self.skl_model.coef_
+
+    @property
+    def p_values(self):
+        # If the skl_model does not have p-values (we add them only to
+        # OLSRegressionLearner), this will raise an AttributeError, which is OK.
+        return self.skl_model.p_values
 
     def __str__(self):
         return 'LinearModel {}'.format(self.skl_model)
