@@ -101,6 +101,20 @@ class TestOWNeighbors(WidgetTest):
         andata = self.get_output(widget.Outputs.data_w_distances)
         self.assertEqual(len(andata), 150)
 
+    def test_include_reference_no_data(self):
+        widget = self.widget
+        widget.n_neighbors = 10
+        self.widget.include_reference = False
+        self.distances.row_items = None
+        self.send_signal(widget.Inputs.distances, self.distances)
+        neighbors = self.get_output(widget.Outputs.data)
+        self.assertEqual(len(neighbors), 10)
+
+        self.widget.include_reference = True
+        widget.commit.now()
+        neighbors = self.get_output(widget.Outputs.data)
+        self.assertEqual(len(neighbors), 11)
+
     def test_similarity(self):
         widget = self.widget
         reference = self.iris[:10]
@@ -393,17 +407,6 @@ class TestOWNeighbors(WidgetTest):
         self.assertFalse(w.Error.diff_domains_or_missing.is_shown())
         output = self.get_output(w.Outputs.data)
         self.assertEqual(10, len(output))
-
-    def test_n_neighbours_spin_max(self):
-        w = self.widget
-        sb = w.controls.n_neighbors
-        default = sb.maximum()
-        self.send_signal(w.Inputs.data, self.iris)
-        self.assertEqual(sb.maximum(), len(self.iris))
-        self.send_signal(w.Inputs.data, self.iris[:20])
-        self.assertEqual(sb.maximum(), 20)
-        self.send_signal(w.Inputs.data, None)
-        self.assertEqual(sb.maximum(), default)
 
     def test_inherited_table(self):
         # pylint: disable=abstract-method
@@ -839,6 +842,7 @@ class TestOWNeighbors(WidgetTest):
     def test_no_distance_matrix_data(self):
         w = self.widget
         w.n_neighbors = 3
+        w.include_reference = True
 
         distances = DistMatrix([
             [0, 6, 4, 3, 1, 2, 7],
@@ -862,7 +866,7 @@ class TestOWNeighbors(WidgetTest):
         self.assertTrue(w.Warning.neighbor_by_indices.is_shown())
 
         out = self.get_output(w.Outputs.data)
-        np.testing.assert_equal(out.X, self.zoo.X[[4, 5, 3]])
+        np.testing.assert_equal(out.X, self.zoo.X[[4, 5, 3, 0]])
 
     def test_nothing_to_match_reference(self):
         w = self.widget
@@ -886,6 +890,9 @@ class TestOWNeighbors(WidgetTest):
         w.controls.transform_to_similarity.click()
         out_dist2 = self.get_output(w.Outputs.data)
         out_dist_w2 = self.get_output(w.Outputs.data_w_distances)
+
+        self.assertEqual(out_dist.domain.attributes[1].name, "distance")
+        self.assertEqual(out_dist2.domain.attributes[1].name, "similarity")
 
         np.testing.assert_equal(
             out_dist2.X[:, 1],

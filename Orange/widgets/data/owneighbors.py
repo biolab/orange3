@@ -3,7 +3,7 @@ from typing import Literal
 import numpy as np
 import bottleneck as bn
 
-from AnyQt.QtCore import Qt, QSignalBlocker
+from AnyQt.QtCore import Qt
 from AnyQt.QtWidgets import QFormLayout, QLabel
 
 from orangewidget.utils.signals import LazyValue
@@ -266,9 +266,6 @@ class OWNeighbors(OWWidget):
     def handleNewSignals(self):
         self.Error.diff_number(shown=self.mismatching_input_sizes)
         self.Error.distances_over_columns(shown=self.distances_over_columns)
-
-        with QSignalBlocker(self.controls.n_neighbors):
-            self.controls.n_neighbors.setMaximum(self.dimension or 100)
 
         self.closeContext()
         self._update_variable_model()
@@ -583,13 +580,14 @@ class OWNeighbors(OWWidget):
         return idx[sorted_subset_idx]
 
     def _domain_with_distance(self):
+        attr_name = "similarity" if self.transform_to_similarity else  "distance"
         if not self.act_data:
-            dist_var = ContinuousVariable("distance")
+            dist_var = ContinuousVariable(attr_name)
             domain = Domain([ContinuousVariable("row_number"), dist_var])
             return dist_var, domain
 
         domain = self.act_domain
-        dist_var = ContinuousVariable(get_unique_names(domain, "distance"))
+        dist_var = ContinuousVariable(get_unique_names(domain, attr_name))
         metas = domain.metas + (dist_var, )
         return dist_var, Domain(domain.attributes, domain.class_vars, metas)
 
@@ -606,8 +604,9 @@ class OWNeighbors(OWWidget):
 
         if data is None:
             self.Warning.no_distance_matrix_data()
-            indices = np.hstack((indices, [reference_index]))
-            distances = np.hstack((distances, [np.nan]))
+            if include_reference:
+                indices = np.hstack((indices, [reference_index]))
+                distances = np.hstack((distances, [np.nan]))
             return Table.from_numpy(
                 domain,
                 np.vstack((indices + 1, distances)).T)
