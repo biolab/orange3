@@ -907,6 +907,13 @@ clustering/kmeans.py:
             compute_silhouette_score: false
     __main__: false
     iris: false
+clustering/kmeansflow.py:
+    def `preprocess`:
+        No data: Ni podatkov
+        Data is missing features: Podatki nimajo spremenljivk
+    def `cluster`:
+        Dataset too small for requested k: Premalo podatkov za izbrani k
+        k-means++: false
 clustering/louvain.py:
     Louvain: false
     matrix_to_knn_graph: false
@@ -11774,6 +11781,132 @@ widgets/unsupervised/owkmeans.py:
             {}, {} re-runs limited to {} steps: {}, {} ponovitev, omejenih na {} korakov
             Data: Podatki
             Silhouette scores for different numbers of clusters: Silhuete za različno število gruč
+    __main__: false
+    heart_disease: false
+widgets/unsupervised/owkmeansflow.py:
+    RdYlBu_r: false
+    Blue-Yellow-Red: Modra-Rumena-Rdeča
+    From data: Iz podatkov
+    Silhouette: Silhueta
+    class `FlowScene`:
+        def `__init__`:
+            size: false
+            italic: false
+        def `_font`:
+            size: false
+            italic: false
+        def `set_clusters`:
+            K={k}: true
+            {score:.2f}: false
+            –: false
+            Silhouette score for K={k}: Silhueta za K={k}
+            K={k} Cluster {i} → K={k1} Cluster {j} | N={size} instances: K={k} Gruča {i} → K={k1} Gruča {j} | N={size} {plsi(size, 'primer')}
+        def `_continuous_legend`:
+            {legend.vmin:.2f}: false
+            {legend.vmax:.2f}: false
+        def `set_subset`:
+            ' | Subset: {count}': ' | Podmnožica: {count}'
+    class `FlowContextHandler`:
+        attributes: false
+        class_vars: false
+        metas: false
+        def `initialize`:
+            context_settings: false
+        def `pack_data`:
+            context_settings: false
+    class `OWKMeansFlow`:
+        k-Means Flow: Tokovi K gruč
+        'Visualize k-means clustering across multiple k values ': 'Prikaz gručenja v k gruč za različne vrednosti k '
+        as an interactive flow diagram.: z interaktivnim diagramom tokov.
+        icons/KMeansFlow-symbolic.svg: false
+        orangecontrib.prototypes.widgets.owkmeansflow.OWKMeansFlow: false
+        kmeans, clustering, flow, sankey: kmeans, clustering, flow, sankey, gručenje, tok
+        scene: false
+        class `Inputs`:
+            Data: Podatki
+            Data Subset: Podmnožica podatkov
+        class `Outputs`:
+            Selected Data: Izbrani podatki
+        class `Error`:
+            'Clustering failed: {}': 'Gručenje ni uspelo: {}'
+            K min must be less than K max: Najmanjši K mora biti manjši od največjega.
+            Data is missing features.: Podatki nimajo spremenljivk.
+        class `Warning`:
+            Sparse data cannot be normalized: Redkih podatkov ni možno normirati.
+            Subset data contains some instances that do not appear in input data: Podmnožica podatkov vsebuje nekatere primere, ki niso med vhodnimi podatki
+            No subset data instances appear in input data: Vhodni podatki ne vsebujejo nobenega podatka iz podane podmnožice.
+        def `__init__`:
+            Number of clusters: Število gruč
+            k_min: false
+            From:: Od:
+            k_max: false
+            To:: Do:
+            Color: Barva
+            (no feature): (brez spremenljivke)
+            order_color_by_relevance: false
+            Order by relevance to clusters: Uredi glede na pomembnost za gruče
+            Visuals: Prikaz
+            min_flow_size: false
+            Min flow size:: Najmanjši tok:
+            bar_height_percent: false
+            Bar height: Višina stolpcev
+            spacing_percent: false
+            Spacing: Razmik
+            show_silhouette: false
+            Show silhouette scores: Pokaži silhuete
+            show_legend: false
+            Show legend: Pokaži legendo
+        def `_update_colors`:
+            K={k} | Cluster {c} | N={count}: K={k} | Gruča {c} | N={count}
+            Silhouette: Silhueta
+            '\nSilhouette: {scores[c]:.2f}': '\nSilhueta: {scores[c]:.2f}'
+            Mean {var.name}: Povprečje {var.name}
+            '\nMean {var.name}: {means[k][c]:.2f}': '\nPovprečje {var.name}: {means[k][c]:.2f}'
+            \nDistribution of {var.name}:: '\nPorazdelitev {var.name}:'
+            \n{round(p * 100)}% {name}: false
+            '\nSubset: {count} of {box.size} ': '\nPodmnožica: {count} od {box.size} '
+            ({round(100 * count / box.size)}%): false
+            Data subset: Podmnožica podatkov
+            included: vključeni
+            not included: niso vključeni
+        def `_order_color_vars`:
+            stable: false
+        Fonts: Pisave
+        Annotations: Oznake
+        Colors: Barve
+        Title: Naslov
+        Column labels: Oznake stolpcev
+        Legend: Legenda
+        Numeric color map: Barve številskih spremenljivk
+        Categorical palette: Barve kategoričnih spremenljivk
+        Flow opacity: Neprosojnost tokov
+        Color map: false
+        def `_apply_visual_setting`:
+            size: false
+            italic: false
+        def `migrate_settings`:
+            k_min: false
+            k_max: false
+            min_flow_size: false
+            bar_height_percent: false
+            spacing_percent: false
+            color_feature_name: false
+            color_by_silhouette: false
+            order_color_by_relevance: false
+            show_silhouette: false
+            show_legend: false
+            visual_settings: false
+            selection: false
+            legacy_settings: false
+        def `send_report`:
+            K range: Razpon K
+            {self.k_min} – {self.k_max}: false
+            Min flow size: Najmanjši tok
+            Color: Barva
+            –: false
+            Data subset: Podmnožica podatkov
+            {int(self.subset_mask.sum())} instances: "{int(self.subset_mask.sum())} {plsi(int(self.subset_mask.sum()), 'primer')}"
+            Data: Podatki
     __main__: false
     heart_disease: false
 widgets/unsupervised/owlouvainclustering.py:

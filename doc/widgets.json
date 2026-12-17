@@ -1021,6 +1021,18 @@
     ]
    },
    {
+    "text": "k-Means Flow",
+    "doc": "visual-programming/source/widgets/unsupervised/kmeansflow.md",
+    "icon": "../Orange/widgets/unsupervised/icons/KMeansFlow-symbolic.svg",
+    "background": "#CAE1EF",
+    "keywords": [
+     "kmeans",
+     "clustering",
+     "flow",
+     "sankey"
+    ]
+   },
+   {
     "text": "Louvain Clustering",
     "doc": "visual-programming/source/widgets/unsupervised/louvainclustering.md",
     "icon": "../Orange/widgets/unsupervised/icons/LouvainClustering-symbolic.svg",
