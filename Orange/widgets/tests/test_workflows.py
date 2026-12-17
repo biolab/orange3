@@ -1,4 +1,4 @@
-from itertools import chain
+from itertools import chain, repeat
 from os import listdir, environ
 from os.path import isfile, join, dirname
 import unittest
@@ -8,6 +8,7 @@ from AnyQt.QtTest import QTest
 
 from orangecanvas.registry import WidgetRegistry
 from orangecanvas.config import EntryPoint
+from orangecanvas.scheme.readwrite import PickleFallback
 from orangewidget.workflow import widgetsscheme
 
 from Orange.canvas.config import Config
@@ -40,11 +41,15 @@ class TestWorkflows(GuiTest):
         GH-2240
         """
         reg = registry()
-        test_workflows = chain(
-            discover_workflows(dirname(workflows.__file__)),
-            discover_workflows(join(dirname(__file__), "workflows"))
-        )
-        for ows_file in test_workflows:
+        # The example workflows must load with RESTRICTED
+        # The old can fall back to UNRESTRICTED (they use private numpy array
+        # reconstructor, ...)
+        examples = zip(repeat(PickleFallback.RESTRICTED),
+                       discover_workflows(dirname(workflows.__file__)))
+        old = zip(repeat(PickleFallback.UNRESTRICTED),
+                  discover_workflows(join(dirname(__file__), "workflows")))
+        for policy, ows_file in chain(examples, old):
+            print(ows_file)
             new_scheme = widgetsscheme.WidgetsScheme()
             new_scheme.widget_manager.set_creation_policy(
                 new_scheme.widget_manager.Immediate
@@ -53,7 +58,8 @@ class TestWorkflows(GuiTest):
             with open(ows_file, "rb") as f:
                 try:
                     with excepthook_catch(raise_on_exit=True):
-                        new_scheme.load_from(f, registry=reg)
+                        new_scheme.load_from(
+                            f, registry=reg, pickle_fallback=policy)
                 except Exception as e:
                     self.fail("Old workflow '{}' could not be loaded\n'{}'".
                               format(ows_file, str(e)))

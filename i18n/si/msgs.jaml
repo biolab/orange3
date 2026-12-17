@@ -5619,6 +5619,8 @@ widgets/data/owdiscretize.py:
         class `Outputs`:
             Data: Podatki
             Table with categorical features: Tabela z diskretnimi spremenljivkami
+        {__name__}:VarHint: false
+        {__name__}:Methods: false
         def `__init__`:
             autosend: false
         def `_create_buttons`:
@@ -5948,6 +5950,9 @@ widgets/data/oweditdomain.py:
         class `Warning`:
             Failed to restore transform {} for column {}: Ne morem obnoviti transformacije {} za stolpec {}
             Categories mapping for {} does not apply to current input: Preslikava kategorij za {} ne velja za trenutne podatke.
+        {__name__}:TimeUnit: false
+        {__name__}:StrpTime: false
+        {__name__}:Categorical: false
         def `__init__`:
             Variables: Spremenljivke
             Edit: Uredi
@@ -6382,6 +6387,8 @@ widgets/data/owfeaturestatistics.py:
         class `Outputs`:
             Reduced Data: Izbrani podatki
             Statistics: Statistika
+        PyQt6.QtCore:Qt.SortOrder: false
+        PyQt5.QtCore:Qt.SortOrder: false
         def `__init__`:
             None: Enobarvno
             color_var: false
@@ -6409,6 +6416,10 @@ widgets/data/owfile.py:
             Data: Podatki
             Attribute-valued dataset read from the input file.: Podatki iz datoteke ali omrežja
         sample-datasets: false
+        Orange.data.variable:ContinuousVariable: false
+        Orange.data.variable:DiscreteVariable: false
+        Orange.data.variable:StringVariable: false
+        Orange.data.variable:TimeVariable: false
         iris.tab: false
         titanic.tab: false
         housing.tab: false
@@ -6615,6 +6626,7 @@ widgets/data/owimpute.py:
             Model based imputer does not work for sparse data: Nadomeščanje z modelom ne deluje za redke podatke.
         class `Warning`:
             Default method can not handle '{}': Privzeta metoda ne deluje za '{}'
+        {__name__}:Method: false
         def `__init__`:
             Default Method: Privzeta metoda
             Fixed values; numeric variables:: Privzeta vrednost; številske spremenljivke:
@@ -7184,6 +7196,7 @@ widgets/data/owpivot.py:
             to avoid duplicates.\n{}: preimenovane.\n{}
             Selected variable has too many values.: Izbrana spremenljivka ima preveč različnih vrednosti.
             At least one variable is required.: Potrebna je vsaj ena spremenljivka.
+        {__name__}:AggregationFunctionsEnum: false
         def `_add_control_area_controls`:
             Rows: Vrstice
             row_feature: false
@@ -9252,6 +9265,7 @@ widgets/evaluate/owliftcurve.py:
             No defined curves; check models and data: Ni veljavnih krivulj; preverite modele in podatke.
         class `Information`:
             "Can't output a model: {}": Ni izhodnega modela: {}
+        {__name__}:CurveTypes: false
         plot: false
         P Rate: Delež pozitivnih
         Recall: Priklic
@@ -14317,6 +14331,7 @@ widgets/visualize/owfreeviz.py:
         Displays FreeViz projection: Pokaže projekcijo s Prostoskopom.
         icons/Freeviz.svg: false
         freeviz, viz: freeviz, viz
+        {__name__}:InitType: false
         class `Error`:
             Data must have a target variable.: Podatki morajo imeti ciljno spremenljivko.
             Data must have a single target variable.: Podatki morajo imeti eno ciljno spremenljivko.
@@ -14505,6 +14520,8 @@ widgets/visualize/owlinearprojection.py:
         Circular Placement: Krožna postavitev
         Linear Discriminant Analysis: Linearna diskriminantna analiza
         Principal Component Analysis: Analiza osnovnih komponent
+        {__name__}:Placement: false
+        {__name__}:OWLinearProjection.Placement: false
         class `Error`:
             Plotting requires numeric features: Podatki ne vsebujejo številskih spremenljivk.
         class `Information`:
@@ -14784,6 +14801,7 @@ widgets/visualize/ownomogram.py:
             Data: Podatki
         class `Outputs`:
             Features: Značilke
+        {__name__}:SortBy: false
         scene: false
         class `Error`:
             'Nomogram accepts only Naive Bayes and ': 'Nomogram sprejema zgolj naivni Bayesov '
