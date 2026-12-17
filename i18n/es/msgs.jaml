@@ -895,6 +895,13 @@ clustering/kmeans.py:
             compute_silhouette_score: false
     __main__: false
     iris: false
+clustering/kmeansflow.py:
+    def `preprocess`:
+        No data: No hay datos
+        Data is missing features: A los datos les faltan variables
+    def `cluster`:
+        Dataset too small for requested k: El conjunto de datos es demasiado pequeño para el k solicitado
+        k-means++: false
 clustering/louvain.py:
     Louvain: false
     matrix_to_knn_graph: false
@@ -11752,6 +11759,132 @@ widgets/unsupervised/owkmeans.py:
             {}, {} re-runs limited to {} steps: {}, {} se vuelve a ejecutar limitado a {} pasos
             Data: true
             Silhouette scores for different numbers of clusters: Puntajes de Silhouette para diferentes números de clústeres
+    __main__: false
+    heart_disease: false
+widgets/unsupervised/owkmeansflow.py:
+    RdYlBu_r: false
+    Blue-Yellow-Red: Azul-amarillo-rojo
+    From data: De los datos
+    Silhouette: true
+    class `FlowScene`:
+        def `__init__`:
+            size: false
+            italic: false
+        def `_font`:
+            size: false
+            italic: false
+        def `set_clusters`:
+            K={k}: true
+            {score:.2f}: false
+            –: false
+            Silhouette score for K={k}: Puntaje de Silhouette para K={k}
+            K={k} Cluster {i} → K={k1} Cluster {j} | N={size} instances: K={k} Clúster {i} → K={k1} Clúster {j} | N={size} instancias
+        def `_continuous_legend`:
+            {legend.vmin:.2f}: false
+            {legend.vmax:.2f}: false
+        def `set_subset`:
+            ' | Subset: {count}': ' | Subconjunto: {count}'
+    class `FlowContextHandler`:
+        attributes: false
+        class_vars: false
+        metas: false
+        def `initialize`:
+            context_settings: false
+        def `pack_data`:
+            context_settings: false
+    class `OWKMeansFlow`:
+        k-Means Flow: Flujo de k-Means
+        'Visualize k-means clustering across multiple k values ': 'Visualice el agrupamiento k-means para múltiples valores de k '
+        as an interactive flow diagram.: como un diagrama de flujo interactivo.
+        icons/KMeansFlow-symbolic.svg: false
+        orangecontrib.prototypes.widgets.owkmeansflow.OWKMeansFlow: false
+        kmeans, clustering, flow, sankey: kmeans, clustering, flow, sankey, agrupamiento, flujo
+        scene: false
+        class `Inputs`:
+            Data: true
+            Data Subset: Subconjunto de datos
+        class `Outputs`:
+            Selected Data: Datos seleccionados
+        class `Error`:
+            'Clustering failed: {}': 'El clustering falló: {}'
+            K min must be less than K max: K mínimo debe ser menor que K máximo
+            Data is missing features.: A los datos les faltan variables.
+        class `Warning`:
+            Sparse data cannot be normalized: Los datos dispersos no se pueden normalizar
+            Subset data contains some instances that do not appear in input data: El subconjunto de datos contiene algunas instancias que no aparecen en los datos de entrada
+            No subset data instances appear in input data: No aparecen instancias de datos de subconjunto en los datos de entrada
+        def `__init__`:
+            Number of clusters: Número de clústeres
+            k_min: false
+            From:: Desde:
+            k_max: false
+            To:: A:
+            Color: true
+            (no feature): (sin variable)
+            order_color_by_relevance: false
+            Order by relevance to clusters: Ordenar por relevancia a los clústeres
+            Visuals: Visualización
+            min_flow_size: false
+            Min flow size:: Tamaño mínimo de flujo:
+            bar_height_percent: false
+            Bar height: Altura de las barras
+            spacing_percent: false
+            Spacing: Espaciado
+            show_silhouette: false
+            Show silhouette scores: Mostrar puntajes de Silhouette
+            show_legend: false
+            Show legend: Mostrar leyenda
+        def `_update_colors`:
+            K={k} | Cluster {c} | N={count}: K={k} | Clúster {c} | N={count}
+            Silhouette: true
+            '\nSilhouette: {scores[c]:.2f}': true
+            Mean {var.name}: Media de {var.name}
+            '\nMean {var.name}: {means[k][c]:.2f}': '\nMedia de {var.name}: {means[k][c]:.2f}'
+            \nDistribution of {var.name}:: '\nDistribución de {var.name}:'
+            \n{round(p * 100)}% {name}: false
+            '\nSubset: {count} of {box.size} ': '\nSubconjunto: {count} de {box.size} '
+            ({round(100 * count / box.size)}%): false
+            Data subset: Subconjunto de datos
+            included: incluidas
+            not included: no incluidas
+        def `_order_color_vars`:
+            stable: false
+        Fonts: Fuentes
+        Annotations: Anotaciones
+        Colors: Colores
+        Title: Título
+        Column labels: Etiquetas de columnas
+        Legend: Leyenda
+        Numeric color map: Mapa de colores numérico
+        Categorical palette: Paleta categórica
+        Flow opacity: Opacidad de los flujos
+        Color map: false
+        def `_apply_visual_setting`:
+            size: false
+            italic: false
+        def `migrate_settings`:
+            k_min: false
+            k_max: false
+            min_flow_size: false
+            bar_height_percent: false
+            spacing_percent: false
+            color_feature_name: false
+            color_by_silhouette: false
+            order_color_by_relevance: false
+            show_silhouette: false
+            show_legend: false
+            visual_settings: false
+            selection: false
+            legacy_settings: false
+        def `send_report`:
+            K range: Rango de K
+            {self.k_min} – {self.k_max}: false
+            Min flow size: Tamaño mínimo de flujo
+            Color: true
+            –: false
+            Data subset: Subconjunto de datos
+            {int(self.subset_mask.sum())} instances: {int(self.subset_mask.sum())} instancias
+            Data: true
     __main__: false
     heart_disease: false
 widgets/unsupervised/owlouvainclustering.py:
