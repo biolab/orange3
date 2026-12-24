@@ -3,20 +3,26 @@
 # pylint: disable=wildcard-import, protected-access
 import os
 import sys
+import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from AnyQt.QtCore import QMimeData, QPoint, Qt, QUrl
-from AnyQt.QtGui import QDragEnterEvent
+from AnyQt.QtCore import QMimeData, QPoint, QSettings, Qt, QUrl
+from AnyQt.QtGui import QColor, QDragEnterEvent
+from AnyQt.QtWidgets import QDialogButtonBox, QFileDialog
 
 from Orange.classification import LogisticRegressionLearner
 from Orange.data import Table
 from Orange.tests import named_file
 from Orange.widgets.data.owpythonscript import (
+    DEFAULT_SCRIPT,
     OWPythonScript,
     OWPythonScriptDropHandler,
     Script,
     read_file_content,
+)
+from Orange.widgets.data.utils.trustedscripts import (
+    TrustDecision, TrustedScriptsManager, format_script_for_display,
 )
 from Orange.widgets.tests.base import WidgetTest
 from Orange.widgets.widget import Input, OWWidget
@@ -253,13 +259,296 @@ class TestOWPythonScript(WidgetTest):
         click1 = widget1.execute_button.click
         click2 = widget2.execute_button.click
 
-        widget1.text.text = "x = 42"
+        widget1.text.setPlainText("x = 42")
         click1()
 
-        widget2.text.text = "y = 2 * x"
+        widget2.text.setPlainText("y = 2 * x")
         click2()
         self.assertIn("NameError: name 'x' is not defined",
                       widget2.console.toPlainText())
+
+
+class TestTrustedScripts(WidgetTest):
+    """Test trust checks for scripts restored from settings."""
+
+    def setUp(self):
+        super().setUp()
+        fd, path = tempfile.mkstemp(suffix=".ini")
+        os.close(fd)
+        self.addCleanup(os.unlink, path)
+        qsettings = QSettings(path, QSettings.IniFormat)
+
+        def settings(_self):
+            qsettings.beginGroup("security.trusted-scripts")
+            return qsettings
+
+        patcher = patch.object(TrustedScriptsManager, "_settings", settings)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+        self.widget = self.create_widget(OWPythonScript)
+
+    def create_widget_with_library(self, scripts, script_text):
+        return self.create_widget(OWPythonScript, {
+            "scriptLibrary": [
+                dict(name=name, script=script, filename=None)
+                for name, script in scripts
+            ],
+            "scriptText": script_text,
+            "currentScriptIndex": 0,
+            "__version__": OWPythonScript.settings_version,
+        })
+
+    def create_widget_with_script(self, script):
+        return self.create_widget_with_library([("A", script)], script)
+
+    def patch_security_dialog(self, decision=TrustDecision.CANCEL):
+        """Patch the confirmation dialog to return `decision`."""
+        dialog = Mock(decision=decision)
+        patcher = patch.object(
+            TrustedScriptsManager, "security_warning_dialog",
+            return_value=dialog)
+        mock_dialog = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mock_dialog
+
+    @staticmethod
+    def dialog_buttons(dialog):
+        return {
+            button.text(): button
+            for button in dialog.findChild(QDialogButtonBox).buttons()
+        }
+
+    def test_restored_script_is_untrusted(self):
+        script = "print('hello')"
+        widget = self.create_widget_with_script(script)
+        self.assertFalse(
+            widget._trusted_scripts.is_trusted(widget.text.toPlainText()))
+        self.assertEqual(widget._trusted_scripts.trusted_hashes(), set())
+
+    def test_editing_untrusted_script_keeps_it_untrusted(self):
+        script = "print('old')"
+        widget = self.create_widget_with_script(script)
+        edited = "print('new')"
+        widget.text.setPlainText(edited)
+        self.assertTrue(widget.text.isEnabled())
+        self.assertFalse(widget._trusted_scripts.is_trusted(edited))
+        mock_dialog = self.patch_security_dialog(TrustDecision.ALWAYS_ALLOW)
+        widget.execute_button.click()
+        mock_dialog.assert_called_once_with(edited, widget)
+        self.assertIn("new", widget.console.toPlainText())
+
+    def test_selected_library_script_requires_confirmation(self):
+        script = "print('executed')"
+        widget = self.create_widget_with_library(
+            [("A", "other"), ("B", script)], "other")
+        self.assertFalse(widget._trusted_scripts.is_trusted("other"))
+        self.assertFalse(widget._trusted_scripts.is_trusted(script))
+        widget.setSelectedScript(1)
+        self.assertEqual(widget.text.toPlainText(), script)
+        self.assertTrue(widget.text.isEnabled())
+        mock_dialog = self.patch_security_dialog(TrustDecision.ALWAYS_ALLOW)
+        widget.execute_button.click()
+        mock_dialog.assert_called_once_with(script, widget)
+        self.assertIn("executed", widget.console.toPlainText())
+
+    def test_default_script_is_trusted(self):
+        widget = self.create_widget(OWPythonScript)
+        self.assertTrue(
+            widget._trusted_scripts.is_trusted(widget.text.toPlainText()))
+        mock_dialog = self.patch_security_dialog()
+        widget.execute_button.click()
+        mock_dialog.assert_not_called()
+        self.assertIsInstance(self.get_output("Data", widget=widget), Table)
+
+    def test_always_allow_persists_and_runs_after_confirmation(self):
+        script = "print('executed')"
+        widget = self.create_widget_with_script(script)
+        mock_dialog = self.patch_security_dialog(TrustDecision.ALWAYS_ALLOW)
+        widget.execute_button.click()
+        mock_dialog.assert_called_once_with(script, widget)
+        self.assertIn("executed", widget.console.toPlainText())
+        # a confirmed script is persisted and trusted from then on ...
+        self.assertIn(
+            TrustedScriptsManager.script_hash(script),
+            widget._trusted_scripts.trusted_hashes())
+        self.assertTrue(widget._trusted_scripts.is_trusted(script))
+        # ... and runs without a prompt on subsequent runs
+        widget.execute_button.click()
+        self.assertEqual(mock_dialog.call_count, 1)
+
+    def test_cancelled_untrusted_script_does_not_run(self):
+        script = "print('executed')"
+        widget = self.create_widget_with_script(script)
+        mock_dialog = self.patch_security_dialog(TrustDecision.CANCEL)
+        widget.execute_button.click()
+        mock_dialog.assert_called_once_with(script, widget)
+        self.assertNotIn("executed", widget.console.toPlainText())
+        self.assertTrue(widget.Error.untrusted_script.is_shown())
+        self.assertIsNone(self.get_output("Data", widget=widget))
+        # the script remains untrusted and the editor stays editable
+        self.assertFalse(widget._trusted_scripts.is_trusted(script))
+        self.assertTrue(widget.text.isEnabled())
+        self.assertFalse(widget.text.isReadOnly())
+        self.assertEqual(widget._trusted_scripts.trusted_hashes(), set())
+
+    def test_auto_run_does_not_prompt_or_execute_untrusted_script(self):
+        script = "print('executed')"
+        widget = self.create_widget_with_script(script)
+        mock_dialog = self.patch_security_dialog(TrustDecision.ALWAYS_ALLOW)
+        self.send_signal("Data", Table("iris"), widget=widget)
+        mock_dialog.assert_not_called()
+        self.assertTrue(widget.Error.untrusted_script.is_shown())
+        self.assertNotIn("executed", widget.console.toPlainText())
+
+    def test_security_dialog(self):
+        dialog = self.widget._trusted_scripts.security_warning_dialog(
+            "print('x')")
+        self.assertEqual(dialog.scriptView.toPlainText(), "print('x')")
+        self.assertTrue(dialog.scriptView.isReadOnly())
+        by_text = self.dialog_buttons(dialog)
+        self.assertEqual(set(by_text), {"Always Allow", "Don't Run"})
+        # cancelling is the default so the script is not run accidentally
+        self.assertTrue(by_text["Don't Run"].isDefault())
+        self.assertFalse(by_text["Always Allow"].isDefault())
+
+    def test_security_dialog_decisions(self):
+        for text, decision in (
+                ("Always Allow", TrustDecision.ALWAYS_ALLOW),
+                ("Don't Run", TrustDecision.CANCEL)):
+            dialog = self.widget._trusted_scripts.security_warning_dialog(
+                "print('x')")
+            self.dialog_buttons(dialog)[text].click()
+            self.assertEqual(dialog.decision, decision)
+
+    def test_security_dialog_syntax_highlighting(self):
+        dialog = self.widget._trusted_scripts.security_warning_dialog(
+            "print('x')\n")
+        doc = dialog.scriptView.document()
+        dialog._highlighter.rehighlight()
+        self.assertTrue(doc.firstBlock().layout().formats())
+
+    def test_security_dialog_escapes_and_highlights_non_ascii(self):
+        script = (
+            "print('x')\t# \\tail \\u202e\n"
+            "line\u202e\u00e9\U0001f600")
+        dialog = self.widget._trusted_scripts.security_warning_dialog(script)
+        display, _ = format_script_for_display(script)
+        self.assertEqual(dialog.scriptView.toPlainText(), display)
+        self.assertEqual(
+            display,
+            "print('x')\\u0009# \\tail \\u202e\n"
+            "line\\u202e\\u00e9\\U0001f600")
+        selections = dialog.scriptView.extraSelections()
+        self.assertEqual(
+            [selection.cursor.selectedText() for selection in selections],
+            ["\\u0009", "\\u202e", "\\u00e9", "\\U0001f600"])
+        for selection in selections:
+            self.assertEqual(
+                selection.format.background().color(), QColor(Qt.red))
+
+    def test_restored_script_is_nfkc_normalized(self):
+        script = "\uff45\uff58\uff45\uff43('print(\"normalized\")')"
+        widget = self.create_widget_with_script(script)
+        self.assertEqual(
+            widget.text.toPlainText(), "exec('print(\"normalized\")')")
+        self.assertTrue(widget.text.isEnabled())
+        mock_dialog = self.patch_security_dialog()
+        widget.execute_button.click()
+        mock_dialog.assert_called_once_with(widget.text.toPlainText(), widget)
+
+    def test_restored_script_with_surrogate_is_rejected(self):
+        script = "print('executed')\ud800"
+        widget = self.create_widget_with_script(script)
+        mock_dialog = self.patch_security_dialog(TrustDecision.ALWAYS_ALLOW)
+        widget.execute_button.click()
+        mock_dialog.assert_not_called()
+        self.assertTrue(widget.Error.invalid_script.is_shown())
+        self.assertNotIn("executed", widget.console.toPlainText())
+        self.assertEqual(widget._trusted_scripts.trusted_hashes(), set())
+
+    def test_typed_script_runs_without_confirmation(self):
+        script = "print('executed')"
+        widget = self.create_widget(OWPythonScript)
+        widget.text.setPlainText(script)
+        self.assertTrue(widget._trusted_scripts.is_trusted(script))
+        mock_dialog = self.patch_security_dialog()
+        widget.execute_button.click()
+        mock_dialog.assert_not_called()
+        self.assertIn("executed", widget.console.toPlainText())
+        self.assertNotIn(TrustedScriptsManager.script_hash(script),
+                         widget._trusted_scripts.trusted_hashes())
+
+    def test_edit_after_confirmation_stays_trusted(self):
+        script = "print('one')"
+        widget = self.create_widget_with_script(script)
+        mock_dialog = self.patch_security_dialog(TrustDecision.ALWAYS_ALLOW)
+        widget.execute_button.click()
+        edited = "print('two')"
+        widget.text.setPlainText(edited)
+        self.assertTrue(widget._trusted_scripts.is_trusted(edited))
+        widget.execute_button.click()
+        self.assertEqual(mock_dialog.call_count, 1)
+        self.assertIn("two", widget.console.toPlainText())
+
+    def test_clearing_untrusted_script_then_typing_stays_untrusted(self):
+        widget = self.create_widget_with_script("print('old')")
+        self.assertFalse(widget._trusted_scripts.is_trusted("print('old')"))
+        widget._trusted_scripts.add_trusted_hash(
+            TrustedScriptsManager.script_hash(""))
+        widget.text.setPlainText("")
+        widget.text.setPlainText("print('new')")
+        self.assertFalse(widget._trusted_scripts.is_trusted("print('new')"))
+
+    def test_document_trust_is_isolated_between_scripts(self):
+        widget = self.create_widget_with_library(
+            [("Trusted", DEFAULT_SCRIPT), ("Untrusted", "print('u')")],
+            DEFAULT_SCRIPT)
+        widget.text.setPlainText("print('authored')")
+        self.assertTrue(
+            widget._trusted_scripts.is_trusted("print('authored')"))
+
+        widget.setSelectedScript(1)
+        self.assertEqual(widget.text.toPlainText(), "print('u')")
+        widget.text.setPlainText("")
+        widget.text.setPlainText("print('new')")
+        self.assertFalse(widget._trusted_scripts.is_trusted("print('new')"))
+
+        widget.setSelectedScript(0)
+        self.assertEqual(widget.text.toPlainText(), "print('authored')")
+        widget.text.setPlainText("print('more')")
+        self.assertTrue(widget._trusted_scripts.is_trusted("print('more')"))
+
+    def test_save_state_persists_user_authored_script(self):
+        widget = self.create_widget(OWPythonScript)
+        script = "print('authored')"
+        widget.text.setPlainText(script)
+        widget._saveState()
+        self.assertIn(
+            TrustedScriptsManager.script_hash(script),
+            widget._trusted_scripts.trusted_hashes())
+
+    def test_save_state_does_not_persist_restored_script(self):
+        script = "print('restored')"
+        widget = self.create_widget_with_script(script)
+        widget._saveState()
+        self.assertEqual(widget._trusted_scripts.trusted_hashes(), set())
+
+    def test_save_state_does_not_persist_imported_script(self):
+        widget = self.create_widget(OWPythonScript)
+        script = "print('imported')"
+        fd, path = tempfile.mkstemp(suffix=".py")
+        os.close(fd)
+        self.addCleanup(os.unlink, path)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(script)
+        with patch.object(
+                QFileDialog, "getOpenFileName",
+                return_value=(path, "")):
+            widget.onAddScriptFromFile()
+        self.assertTrue(widget._trusted_scripts.is_trusted(script))
+        widget._saveState()
+        self.assertEqual(widget._trusted_scripts.trusted_hashes(), set())
 
 
 class TestOWPythonScriptDropHandler(unittest.TestCase):
