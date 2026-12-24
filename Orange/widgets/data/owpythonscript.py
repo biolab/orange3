@@ -4,6 +4,7 @@ import code
 import itertools
 import tokenize
 import unicodedata
+from contextlib import contextmanager
 from unittest.mock import patch
 
 from typing import Optional, List, Dict, Any, TYPE_CHECKING
@@ -32,11 +33,14 @@ from Orange.base import Learner, Model
 from Orange.util import interleave
 from Orange.widgets import gui
 from Orange.widgets.data.utils.pythoneditor.editor import PythonEditor
+from Orange.widgets.data.utils.trustedscripts import (
+    TrustedScriptsManager, TrustDecision, contains_surrogates,
+)
 from Orange.widgets.utils import itemmodels
 from Orange.widgets.settings import Setting
 from Orange.widgets.utils.pathutils import samepath
 from Orange.widgets.utils.widgetpreview import WidgetPreview
-from Orange.widgets.widget import OWWidget, MultiInput, Output
+from Orange.widgets.widget import OWWidget, MultiInput, Output, Msg
 
 if TYPE_CHECKING:
     from typing_extensions import TypedDict
@@ -55,6 +59,10 @@ arr = np.array([
   [30, 164, 1]])
 out_data = Table.from_numpy(domain, arr)
 """
+
+INVALID_SURROGATE_SCRIPT = (
+    "# Script rejected: contains invalid Unicode surrogate code points.\n"
+)
 
 def text_format(foreground=Qt.black, weight=QFont.Normal):
     fmt = QTextCharFormat()
@@ -562,7 +570,12 @@ class OWPythonScript(OWWidget):
     vimModeEnabled = Setting(False)
 
     class Error(OWWidget.Error):
-        pass
+        untrusted_script = Msg(
+            "Untrusted script was not executed. Review the script and "
+            "confirm it to run it.")
+        invalid_script = Msg(
+            "Script contains invalid Unicode characters and was not "
+            "executed.")
 
     def __init__(self):
         super().__init__()
@@ -759,25 +772,113 @@ class OWPythonScript(OWWidget):
         self.splitCanvas.setSizes([2, 1])
         self.controlArea.layout().addStretch(10)
 
+        self._trusted_scripts = TrustedScriptsManager(
+            trusted_scripts=[DEFAULT_SCRIPT])
+        self._suppress_session_trust = False
+        self._current_text_trusted = False
+        self.text.textChanged.connect(self._onTextChangedForTrust)
+
         self._restoreState()
         self.settingsAboutToBePacked.connect(self._saveState)
 
     def sizeHint(self) -> QSize:
         return super().sizeHint().expandedTo(QSize(800, 600))
 
+    @contextmanager
+    def _sessionTrustSuppressed(self):
+        """Temporarily suppress session-trust marking of programmatic edits."""
+        previous = self._suppress_session_trust
+        self._suppress_session_trust = True
+        try:
+            yield
+        finally:
+            self._suppress_session_trust = previous
+
     def _restoreState(self):
-        self.libraryListSource = [Script.fromdict(s) for s in self.scriptLibrary]
-        self.libraryList.wrap(self.libraryListSource)
-        select_row(self.libraryView, self.currentScriptIndex)
+        with self._sessionTrustSuppressed():
+            self.libraryListSource = [
+                Script.fromdict(s) for s in self.scriptLibrary
+            ]
+            for script in self.libraryListSource:
+                script.script = self._sanitize_script(script.script)
+            if self.scriptText is not None:
+                self.scriptText = self._sanitize_script(self.scriptText)
+            self.libraryList.wrap(self.libraryListSource)
+            select_row(self.libraryView, self.currentScriptIndex)
 
-        if self.scriptText is not None:
-            current = self.text.toPlainText()
-            # do not mark scripts as modified
-            if self.scriptText != current:
-                self.text.document().setPlainText(self.scriptText)
+            if self.scriptText is not None:
+                current = self.text.toPlainText()
+                # do not mark scripts as modified
+                if self.scriptText != current:
+                    self.text.document().setPlainText(self.scriptText)
 
-        if self.splitterState is not None:
-            self.splitCanvas.restoreState(QByteArray(self.splitterState))
+            if self.splitterState is not None:
+                self.splitCanvas.restoreState(QByteArray(self.splitterState))
+        self._updateCurrentTextTrusted()
+
+    @staticmethod
+    def _sanitize_script(script: str) -> str:
+        """Reject surrogates and NFKC-normalize script text."""
+        if contains_surrogates(script):
+            return INVALID_SURROGATE_SCRIPT
+        return unicodedata.normalize("NFKC", script)
+
+    @staticmethod
+    def _is_invalid_script(script: str) -> bool:
+        return (contains_surrogates(script)
+                or script == INVALID_SURROGATE_SCRIPT)
+
+    def _trustScriptForSession(self, script: str):
+        """Trust a non-blank, valid script for the current session only."""
+        if script.strip() and script != INVALID_SURROGATE_SCRIPT:
+            self._trusted_scripts.trust_for_session(script)
+
+    def _is_script_trusted(self, script: str) -> bool:
+        if self._is_invalid_script(script):
+            return False
+        # Blank scripts execute nothing and are always safe to run.
+        return (not script.strip()
+                or self._trusted_scripts.is_trusted(script))
+
+    def _updateCurrentTextTrusted(self):
+        self._current_text_trusted = self._is_script_trusted(
+            self.text.toPlainText())
+
+    def _onTextChangedForTrust(self):
+        if self._suppress_session_trust:
+            return
+        script = self.text.toPlainText()
+        if contains_surrogates(script):
+            with self._sessionTrustSuppressed():
+                self.text.setPlainText(INVALID_SURROGATE_SCRIPT)
+            self._current_text_trusted = False
+            return
+        if self._current_text_trusted:
+            self._trustScriptForSession(script)
+        else:
+            self._current_text_trusted = self._is_script_trusted(script)
+
+    def _scriptSource(self) -> str:
+        """Return a human-readable source for the currently selected script."""
+        index = self.selectedScriptIndex()
+        if index is None or not 0 <= index < len(self.libraryList):
+            return ""
+        script = self.libraryList[index]
+        source = script.name
+        if script.filename:
+            source = f"{source} ({script.filename})"
+        if self.text.toPlainText() != script.script:
+            source = f"{source} (modified)"
+        return source
+
+    def _confirmUntrustedScript(self, script: str) -> TrustDecision:
+        """Ask the user to review an untrusted script and choose how to run."""
+        if self._is_invalid_script(script):
+            return TrustDecision.CANCEL
+        dialog = self._trusted_scripts.security_warning_dialog(
+            script, self, self._scriptSource())
+        dialog.exec()
+        return dialog.decision
 
     def _saveState(self):
         self.scriptLibrary = [s.asdict() for s in self.libraryListSource]
@@ -850,7 +951,7 @@ class OWPythonScript(OWWidget):
             n: len(getattr(self, n)) for n in self.signal_names
         })
 
-        self.commit()
+        self._execute_script(interactive=False)
 
     def selectedScriptIndex(self):
         rows = self.libraryView.selectionModel().selectedRows()
@@ -875,9 +976,12 @@ class OWPythonScript(OWWidget):
         if filename:
             name = os.path.basename(filename)
             with tokenize.open(filename) as f:
-                contents = f.read()
+                contents = self._sanitize_script(f.read())
             self.libraryList.append(Script(name, contents, 0, filename))
             self.setSelectedScript(len(self.libraryList) - 1)
+            # Explicit user import is trusted for the session.
+            self._trustScriptForSession(self.text.toPlainText())
+            self._current_text_trusted = True
 
     def onRemoveScript(self, *_):
         index = self.selectedScriptIndex()
@@ -898,8 +1002,10 @@ class OWPythonScript(OWWidget):
                 self.addNewScriptAction.trigger()
                 return
 
-            self.text.setDocument(self.documentForScript(current))
+            with self._sessionTrustSuppressed():
+                self.text.setDocument(self.documentForScript(current))
             self.currentScriptIndex = current
+            self._updateCurrentTextTrusted()
 
     def documentForScript(self, script=0):
         if not isinstance(script, Script):
@@ -907,7 +1013,7 @@ class OWPythonScript(OWWidget):
         if script not in self._cachedDocuments:
             doc = QTextDocument(self)
             doc.setDocumentLayout(QPlainTextDocumentLayout(doc))
-            doc.setPlainText(script.script)
+            doc.setPlainText(self._sanitize_script(script.script))
             doc.setDefaultFont(QFont(self.defaultFont))
             doc.highlighter = PygmentsHighlighter(doc)
             doc.highlighter.set_style(self.pygments_style_class)
@@ -933,8 +1039,11 @@ class OWPythonScript(OWWidget):
     def restoreSaved(self):
         index = self.selectedScriptIndex()
         if index is not None:
-            self.text.document().setPlainText(self.libraryList[index].script)
-            self.text.document().setModified(False)
+            with self._sessionTrustSuppressed():
+                self.text.document().setPlainText(
+                    self._sanitize_script(self.libraryList[index].script))
+                self.text.document().setModified(False)
+            self._updateCurrentTextTrusted()
 
     def saveScript(self):
         index = self.selectedScriptIndex()
@@ -973,9 +1082,30 @@ class OWPythonScript(OWWidget):
         return d
 
     def commit(self):
+        self._execute_script(interactive=True)
+
+    def _execute_script(self, interactive: bool):
         self.Error.clear()
+        script = self.text.toPlainText()
+        if self._is_invalid_script(script):
+            self.Error.invalid_script()
+            return
+        if not self._is_script_trusted(script):
+            if not interactive:
+                self.Error.untrusted_script()
+                return
+            decision = self._confirmUntrustedScript(script)
+            if decision is TrustDecision.CANCEL:
+                self.Error.untrusted_script()
+                return
+            if decision is TrustDecision.RUN_ONCE:
+                self._trustScriptForSession(script)
+            elif decision is TrustDecision.ALWAYS_ALLOW:
+                self._trusted_scripts.add_trusted_hash(
+                    self._trusted_scripts.script_hash(script))
+            self._current_text_trusted = True
         lcls = self.initial_locals_state()
-        lcls["_script"] = str(self.text.toPlainText())
+        lcls["_script"] = script
         self.console.updateLocals(lcls)
         self.console.write("\nRunning script:\n")
         self.console.push("exec(_script)")
