@@ -19,7 +19,7 @@ class Test(unittest.TestCase):
         y = np.array([1, 0, 1])
         self.data = Table.from_numpy(None, x, y)
 
-    @patch("Orange.base.SklLearner.fit")
+    @patch("sklearn.neighbors.KNeighborsClassifier.fit")
     def test_cosine_normalizes(self, fit):
         learner = KNNLearner(metric="cosine")
         learner(self.data)

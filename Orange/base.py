@@ -606,12 +606,15 @@ class SklLearner(Learner, metaclass=WrapperMeta):
         # pylint: disable=not-callable
         return self.__wraps__(**self.params)
 
+    def _fit_wrapped(self, clf, X, Y, weights=None):
+        Y = Y.reshape(-1)
+        if weights is None or not self.supports_weights:
+            return self.__returns__(clf.fit(X, Y))
+        return self.__returns__(clf.fit(X, Y, sample_weight=weights.reshape(-1)))
+
     def fit(self, X, Y, W=None):
         clf = self._initialize_wrapped()
-        Y = Y.reshape(-1)
-        if W is None or not self.supports_weights:
-            return self.__returns__(clf.fit(X, Y))
-        return self.__returns__(clf.fit(X, Y, sample_weight=W.reshape(-1)))
+        return self._fit_wrapped(clf, X, Y, W)
 
     def __getattr__(self, item):
         try:
@@ -655,19 +658,23 @@ class KNNBase:
         super().__init__(preprocessors=preprocessors)
         self.params = vars()
 
-    def _initialize_wrapped(self):
+    def _initialize_wrapped(self, X=None):
         params = self.params.copy()
         if params.get("metric") == "cosine":
             params["metric"] = "euclidean"
+        elif (
+            params.get("metric") == "mahalanobis"
+            and params.get("metric_params") is None
+            and X is not None
+        ):
+            params["metric_params"] = {"V": np.cov(X.T)}
         return self.__wraps__(**params)
 
     def fit(self, X, Y, W=None):
-        if self.params["metric_params"] is None and \
-                        self.params.get("metric") == "mahalanobis":
-            self.params["metric_params"] = {"V": np.cov(X.T)}
+        clf = self._initialize_wrapped(X)
         if self.params["metric"] == "cosine":
             X = normalize(X, norm="l2", axis=1, copy=True)
-        return super().fit(X, Y, W)
+        return self._fit_wrapped(clf, X, Y, W)
 
 
 class NNBase:
