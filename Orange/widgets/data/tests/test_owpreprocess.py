@@ -1,6 +1,11 @@
 # Test methods with long descriptive names can omit docstrings
 # pylint: disable=missing-docstring,unsubscriptable-object
 import unittest
+from unittest.mock import patch
+
+from AnyQt.QtCore import Qt, QPoint, QPointF, QMimeData, QEvent
+from AnyQt.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent, QMouseEvent
+from AnyQt.QtWidgets import QApplication
 
 import numpy as np
 
@@ -20,6 +25,70 @@ class TestOWPreprocess(WidgetTest):
     def setUp(self):
         self.widget = self.create_widget(OWPreprocess)
         self.zoo = Table("zoo")
+
+    def test_drag_preprocessors(self):
+        # Exercise the real controller's Qt event-filter path with the
+        # MIME data supplied by the preprocessor list in the widget.
+        view = self.widget.flow_view
+        model = self.widget.preprocessors
+        self.widget.show()
+        for row, y in ((2, 1), (1, 9999)):
+            mime = model.mimeData([model.index(row, 0)])
+            point = QPoint(10, y)
+            enter = QDragEnterEvent(point, Qt.CopyAction, mime,
+                                    Qt.LeftButton, Qt.NoModifier)
+            move = QDragMoveEvent(point, Qt.CopyAction, mime,
+                                  Qt.LeftButton, Qt.NoModifier)
+            drop = QDropEvent(QPointF(point), Qt.CopyAction, mime,
+                              Qt.LeftButton, Qt.NoModifier)
+            controller = self.widget.controler
+            self.assertTrue(controller.eventFilter(view, enter))
+            self.assertTrue(controller.eventFilter(view, move))
+            self.assertTrue(controller.eventFilter(view, drop))
+            self.assertTrue(drop.isAccepted())
+            QApplication.processEvents()
+
+        actual = self.widget.preprocessormodel
+        self.assertEqual(actual.rowCount(), 2)
+        self.assertEqual(actual.item(0).text(), model.item(2).text())
+        self.assertEqual(actual.item(1).text(), model.item(1).text())
+        self.assertEqual(len(view.widgets()), 2)
+
+    def test_reorder_drag_preprocessors(self):
+        # Starting from an existing pipeline, use real drag/drop events
+        # as well as a mouse-press on the source title bar.
+        saved = {"preprocessors": [
+            ("orange.preprocess.impute", {}),
+            ("orange.preprocess.continuize", {}),
+        ]}
+        self.widget.set_model(self.widget.load(saved))
+        self.widget.show()
+        QApplication.processEvents()
+        view = self.widget.flow_view
+        first, second = view.widgets()
+        frame = first.parentWidget()
+        mouse = QMouseEvent(QEvent.MouseButtonPress, QPointF(1, 0),
+                            Qt.LeftButton, Qt.LeftButton, Qt.NoModifier)
+        # The container receives the mouse press from its frame.
+        view.eventFilter(frame, mouse)
+        mime = QMimeData()
+        mime.setData("application/x-internal-move", b"")
+        point = QPoint(10, view.height() + 1)
+        move = QDragMoveEvent(point, Qt.MoveAction, mime,
+                              Qt.LeftButton, Qt.NoModifier)
+        drop = QDropEvent(QPointF(point), Qt.MoveAction, mime,
+                          Qt.LeftButton, Qt.NoModifier)
+        view.dragMoveEvent(move)
+        # Qt supplies source() only when a native drag operation is active.
+        with patch.object(drop, "source", return_value=view):
+            view.dropEvent(drop)
+        QApplication.processEvents()
+        self.assertEqual(view.widgets(), [second, first])
+        self.assertEqual([qname for qname, _ in
+                          self.widget.save(self.widget.preprocessormodel)
+                          ["preprocessors"]],
+                         ["orange.preprocess.continuize",
+                          "orange.preprocess.impute"])
 
     def test_randomize(self):
         saved = {"preprocessors": [("orange.preprocess.randomize",
