@@ -1,6 +1,7 @@
 import inspect
 import itertools
 from collections.abc import Iterable
+from copy import copy
 import re
 import warnings
 from typing import Callable, Optional, NamedTuple, Type
@@ -606,15 +607,12 @@ class SklLearner(Learner, metaclass=WrapperMeta):
         # pylint: disable=not-callable
         return self.__wraps__(**self.params)
 
-    def _fit_wrapped(self, clf, X, Y, weights=None):
-        Y = Y.reshape(-1)
-        if weights is None or not self.supports_weights:
-            return self.__returns__(clf.fit(X, Y))
-        return self.__returns__(clf.fit(X, Y, sample_weight=weights.reshape(-1)))
-
     def fit(self, X, Y, W=None):
         clf = self._initialize_wrapped()
-        return self._fit_wrapped(clf, X, Y, W)
+        Y = Y.reshape(-1)
+        if W is None or not self.supports_weights:
+            return self.__returns__(clf.fit(X, Y))
+        return self.__returns__(clf.fit(X, Y, sample_weight=W.reshape(-1)))
 
     def __getattr__(self, item):
         try:
@@ -658,23 +656,22 @@ class KNNBase:
         super().__init__(preprocessors=preprocessors)
         self.params = vars()
 
-    def _initialize_wrapped(self, X=None):
+    def _initialize_wrapped(self):
         params = self.params.copy()
         if params.get("metric") == "cosine":
             params["metric"] = "euclidean"
-        elif (
-            params.get("metric") == "mahalanobis"
-            and params.get("metric_params") is None
-            and X is not None
-        ):
-            params["metric_params"] = {"V": np.cov(X.T)}
         return self.__wraps__(**params)
 
     def fit(self, X, Y, W=None):
-        clf = self._initialize_wrapped(X)
+        if self.params["metric_params"] is None and \
+                        self.params.get("metric") == "mahalanobis":
+            # V belongs to this data, so it must not be stored in self.params
+            learner = copy(self)
+            learner.params = {**self.params, "metric_params": {"V": np.cov(X.T)}}
+            return learner.fit(X, Y, W)
         if self.params["metric"] == "cosine":
             X = normalize(X, norm="l2", axis=1, copy=True)
-        return self._fit_wrapped(clf, X, Y, W)
+        return super().fit(X, Y, W)
 
 
 class NNBase:
