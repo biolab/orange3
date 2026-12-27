@@ -1,6 +1,7 @@
 import inspect
 import itertools
 from collections.abc import Iterable
+from copy import copy
 import re
 import warnings
 from typing import Callable, Optional, NamedTuple, Type
@@ -664,7 +665,10 @@ class KNNBase:
     def fit(self, X, Y, W=None):
         if self.params["metric_params"] is None and \
                         self.params.get("metric") == "mahalanobis":
-            self.params["metric_params"] = {"V": np.cov(X.T)}
+            # V belongs to this data, so it must not be stored in self.params
+            learner = copy(self)
+            learner.params = {**self.params, "metric_params": {"V": np.cov(X.T)}}
+            return learner.fit(X, Y, W)
         if self.params["metric"] == "cosine":
             X = normalize(X, norm="l2", axis=1, copy=True)
         return super().fit(X, Y, W)
