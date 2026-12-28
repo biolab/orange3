@@ -291,7 +291,7 @@ class Controller(QObject):
         if event.mimeData().hasFormat(self.MimeType) and \
                 self.model() is not None:
             event.accept()
-            self._setDropIndicatorAt(event.posF())
+            self._setDropIndicatorAt(event.position())
             return True
         else:
             return False
@@ -646,7 +646,7 @@ class SequenceFlow(QWidget):
     def dropEvent(self, event):
         """Reimplemented."""
         layout = self.__flowlayout
-        index = self.__insertIndexAt(event.posF())
+        index = self.__insertIndexAt(event.position())
         if event.mimeData().hasFormat("application/x-internal-move") and \
                 event.source() is self:
             # Complete the internal move
@@ -676,7 +676,7 @@ class SequenceFlow(QWidget):
 
     def dragMoveEvent(self, event):
         """Reimplemented."""
-        self.__setDropIndicatorAt(event.posF())
+        self.__setDropIndicatorAt(event.position())
 
     def dragLeaveEvent(self, event):
         """Reimplemented."""
