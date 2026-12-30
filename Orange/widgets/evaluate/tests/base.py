@@ -2,6 +2,11 @@ from unittest.mock import Mock
 
 import numpy as np
 
+from AnyQt.QtCore import QPoint, Qt
+from AnyQt.QtTest import QTest
+
+from orangecanvas.gui.test import mouseMove
+
 from Orange import classification, evaluation
 from Orange.data import Table, Domain, DiscreteVariable
 from Orange.evaluation import Results
@@ -9,6 +14,21 @@ from Orange.evaluation.performance_curves import Curves
 from Orange.tests import test_filename
 
 from Orange.widgets.tests.base import WidgetTest
+
+
+def handle_pos(header, section):
+    """Position from which the user can drag the section's right border"""
+    right = header.sectionViewportPosition(section) + header.sectionSize(section)
+    return QPoint(right - 1, header.height() // 2)
+
+
+def drag_section(header, section, diff):
+    """Make a header's section wider by dragging its border with a mouse"""
+    pos = handle_pos(header, section)
+    QTest.mousePress(header.viewport(), Qt.LeftButton, pos=pos)
+    pos += QPoint(diff, 0)
+    mouseMove(header.viewport(), Qt.LeftButton, pos=pos)
+    QTest.mouseRelease(header.viewport(), Qt.LeftButton, pos=pos)
 
 
 class EvaluateTest(WidgetTest):

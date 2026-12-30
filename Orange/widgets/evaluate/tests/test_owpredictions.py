@@ -24,6 +24,7 @@ from Orange.preprocess import Remove
 from Orange.regression import LinearRegressionLearner, MeanLearner, \
     PLSRegressionLearner
 from Orange.widgets.tests.base import WidgetTest, GuiTest
+from Orange.widgets.evaluate.tests.base import drag_section
 from Orange.widgets.evaluate.owpredictions import (
     OWPredictions, SharedSelectionModel, SharedSelectionStore, DataModel,
     PredictionsModel,
@@ -1125,6 +1126,22 @@ class TestOWPredictions(WidgetTest):
             self.assertEqual(table.model.columnCount(), 4)
             self.assertEqual(float(table.model.data(table.model.index(0, 3))),
                              idx)
+
+    def test_keep_user_column_width(self):
+        widget = self.widget
+        view = widget.score_table.view
+        header = view.horizontalHeader()
+        self.send_signal(widget.Inputs.data, self.iris)
+        self.send_signal(widget.Inputs.predictors,
+                         LogisticRegressionLearner()(self.iris), 0)
+
+        ca = [view.model().headerData(col, Qt.Horizontal)
+              for col in range(view.model().columnCount())].index("CA")
+        drag_section(header, ca, 50)
+        width = header.sectionSize(ca)
+        self.send_signal(widget.Inputs.predictors,
+                         LogisticRegressionLearner(C=0.01)(self.iris), 0)
+        self.assertEqual(header.sectionSize(ca), width)
 
     def test_multi_target_input(self):
         widget = self.widget

@@ -492,7 +492,7 @@ class OWPredictions(OWWidget):
         if nmodels and self.show_scores:
             view.setVisible(True)
             view.ensurePolished()
-            view.resizeColumnsToContents()
+            view.horizontalHeader().resize_to_contents()
             view.resizeRowsToContents()
             view.setFixedHeight(
                 5 + view.horizontalHeader().height() +
