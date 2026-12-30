@@ -21,6 +21,7 @@ from Orange.evaluation.scoring import ClassificationScore, RegressionScore, \
 from Orange.base import Learner, Model
 from Orange.modelling import ConstantLearner
 from Orange.regression import MeanLearner, PLSRegressionLearner
+from Orange.widgets.evaluate.tests.base import drag_section
 from Orange.widgets.evaluate.owtestandscore import (
     OWTestAndScore, results_one_vs_rest)
 from Orange.widgets.settings import (
@@ -159,6 +160,32 @@ class TestOWTestAndScore(WidgetTest):
         settings = {"score_table": {"shown_scores": {"Sensitivity"}}}
         self.widget.migrate_settings(settings, 3)
         self.assertTrue(settings["score_table"]["show_score_hints"]["Sensitivity"])
+
+    def test_score_table_column_widths(self):
+        w = self.widget
+        view = w.score_table.view
+        header = view.horizontalHeader()
+
+        def set_learner(learner):
+            self.send_signal(w.Inputs.learner, learner, 0)
+            self.get_output(w.Outputs.evaluations_results, wait=5000)
+
+        def check_values_fit():
+            for col in range(view.model().columnCount()):
+                if not header.isSectionHidden(col):
+                    self.assertGreaterEqual(
+                        header.sectionSize(col), view.sizeHintForColumn(col))
+
+        self.send_signal(w.Inputs.train_data, Table("iris")[::3])
+        set_learner(LogisticRegressionLearner())
+        check_values_fit()
+
+        ca = [view.model().headerData(col, Qt.Horizontal)
+              for col in range(view.model().columnCount())].index("CA")
+        drag_section(header, ca, 50)
+        width = header.sectionSize(ca)
+        set_learner(LogisticRegressionLearner(C=0.01))
+        self.assertEqual(header.sectionSize(ca), width)
 
     def test_memory_error(self):
         """

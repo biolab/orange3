@@ -10,9 +10,11 @@ import numpy as np
 from AnyQt.QtWidgets import QMenu
 from AnyQt.QtGui import QStandardItem
 from AnyQt.QtCore import QPoint, Qt
+from AnyQt.QtTest import QTest
 
 import Orange
 from Orange.evaluation.scoring import Score, AUC, CA, F1, Specificity
+from Orange.widgets.evaluate.tests.base import drag_section, handle_pos
 from Orange.widgets.evaluate.utils import ScoreTable, usable_scorers, \
     results_for_preview
 from Orange.widgets.tests.base import GuiTest
@@ -106,6 +108,59 @@ class TestScoreTable(GuiTest):
         with patch("AnyQt.QtWidgets.QMenu.addAction", addAction), \
              patch("AnyQt.QtWidgets.QMenu.exec", execmenu):
             self.score_table.view.horizontalHeader().show_column_chooser(QPoint(0, 0))
+
+    def test_keep_user_column_width(self):
+        table = self.score_table
+        header = table.view.horizontalHeader()
+        table.model.appendRow([QStandardItem("0.1") for _ in range(8)])
+        auto_f1, auto_auc = header.sectionSize(3), header.sectionSize(5)
+
+        drag_section(header, 3, 50)
+        width = header.sectionSize(3)
+        self.assertEqual(width, auto_f1 + 50)
+
+        # New values: only columns that the user didn't resize are adjusted
+        for col in (3, 5):
+            table.model.item(0, col).setText("a much longer text than before")
+        self.assertEqual(header.sectionSize(3), width)
+        self.assertGreater(header.sectionSize(5), auto_auc)
+
+        # The width belongs to the score, not to the position of its column
+        table.update_header([AUC, F1])
+        self.assertEqual(header.sectionSize(4), width)
+        self.assertNotEqual(header.sectionSize(3), width)
+
+        # Score disappears and reappears
+        table.update_header([AUC])
+        table.update_header([F1, AUC])
+        self.assertEqual(header.sectionSize(3), width)
+
+    def test_keep_user_column_width_on_hide(self):
+        header = self.score_table.view.horizontalHeader()
+        drag_section(header, 3, 50)
+        width = header.sectionSize(3)
+
+        def execmenu(menu, *_):
+            action = menu.actions()[3]
+            action.triggered.emit(False)
+            self.assertTrue(header.isSectionHidden(3))
+            action.triggered.emit(True)
+
+        with patch("AnyQt.QtWidgets.QMenu.exec", execmenu):
+            header.show_column_chooser(QPoint(0, 0))
+        self.assertEqual(header.sectionSize(3), width)
+
+    def test_double_click_resets_user_column_width(self):
+        table = self.score_table
+        header = table.view.horizontalHeader()
+        auto = header.sectionSize(3)
+        drag_section(header, 3, 50)
+
+        QTest.mouseDClick(
+            header.viewport(), Qt.LeftButton, pos=handle_pos(header, 3))
+        self.assertEqual(header.sectionSize(3), auto)
+        table.update_header([F1, CA, AUC])
+        self.assertEqual(header.sectionSize(3), auto)
 
     def test_sorting(self):
         def order(n=5):

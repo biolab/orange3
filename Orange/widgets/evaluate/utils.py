@@ -181,6 +181,28 @@ class SelectableColumnsHeader(QHeaderView):
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self.show_column_chooser)
         self.button.clicked.connect(self._on_button_clicked)
+        # Widths that the user set by dragging, by column hint id
+        self.user_widths = {}
+        self.sectionHandleDoubleClicked.connect(self._forget_user_width)
+
+    def mouseMoveEvent(self, e):
+        sizes = [self.sectionSize(i) for i in range(self.count())]
+        super().mouseMoveEvent(e)
+        for section, size in enumerate(sizes):
+            if self.sectionSize(section) != size:
+                hint_id = self.__data(section, self.ShownHintRole)
+                self.user_widths[hint_id] = self.sectionSize(section)
+
+    def _forget_user_width(self, section):
+        self.user_widths.pop(self.__data(section, self.ShownHintRole), None)
+
+    def resize_to_contents(self):
+        """Fit columns to their contents, except those resized by the user"""
+        self.resizeSections(self.ResizeToContents)
+        for section in range(self.count()):
+            hint_id = self.__data(section, self.ShownHintRole)
+            if hint_id in self.user_widths:
+                self.resizeSection(section, self.user_widths[hint_id])
 
     def showEvent(self, e):
         self._set_pos()
@@ -215,7 +237,7 @@ class SelectableColumnsHeader(QHeaderView):
                 self.show_column_hints[q] = checked
                 self.setSectionHidden(section, not checked)
                 self.sectionVisibleChanged.emit(section, checked)
-                self.resizeSections(self.ResizeToContents)
+                self.resize_to_contents()
 
         pos.setY(self.viewport().height())
         menu.exec(self.mapToGlobal(pos))
@@ -278,7 +300,7 @@ class ScoreTable(OWComponent, QObject):
         self.view.setModel(self.sorted_model)
         self.view.setItemDelegate(self.ItemDelegate())
         header.sectionVisibleChanged.connect(self.shownScoresChanged.emit)
-        self.sorted_model.dataChanged.connect(self.view.resizeColumnsToContents)
+        self.sorted_model.dataChanged.connect(header.resize_to_contents)
 
     def update_header(self, scorers: List[Score]):
         self.model.setColumnCount(3 + len(scorers))
@@ -303,7 +325,7 @@ class ScoreTable(OWComponent, QObject):
             self.model.setHorizontalHeaderItem(col, item)
 
         self.view.horizontalHeader().update_shown_columns()
-        self.view.resizeColumnsToContents()
+        self.view.horizontalHeader().resize_to_contents()
 
     def copy_selection_to_clipboard(self):
         mime = table_selection_to_mime_data(self.view)
