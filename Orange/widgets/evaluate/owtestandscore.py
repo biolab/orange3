@@ -679,6 +679,7 @@ class OWTestAndScore(OWWidget):
             with QSignalBlocker(selection_model):
                 model.appendRow(row)
 
+        self.score_table.view.horizontalHeader().resize_to_contents()
         self._restore_selection(pending_selected_key)
         self._set_comparison_headers(names)
 
